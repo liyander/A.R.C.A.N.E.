@@ -165,7 +165,7 @@ func (s *Server) admitAuth(w http.ResponseWriter, r *http.Request, action string
 		if report {
 			s.auditAuth(r, action, "rejected", "rate_limited")
 		}
-		authRetry(w, retry, "认证请求过于频繁，请稍后重试")
+		authRetry(w, retry, "Too many authentication requests, please try again later")
 		return func() {}, false
 	}
 	return func() { <-g.slots }, true

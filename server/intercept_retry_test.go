@@ -76,7 +76,7 @@ func TestJudgeRetrySettingsAndFallbackHTTP(t *testing.T) {
 		return intercept.Decision{}, errors.New("temporary provider failure")
 	})
 	out, handled := i.Judge(t.Context(), "Bash", json.RawMessage(`{"command":"pwd"}`))
-	if !handled || calls != 3 || out.Action != "ask" || !out.ModelFallback || !out.TimeoutEnabled || !strings.Contains(out.Message, "3 次") {
+	if !handled || calls != 3 || out.Action != "ask" || !out.ModelFallback || !out.TimeoutEnabled || !strings.Contains(out.Message, "3 attempts") {
 		t.Fatalf("retry exhaustion lost fail policy: calls=%d out=%+v", calls, out)
 	}
 	calls = 0
@@ -91,7 +91,7 @@ func TestJudgeRetrySettingsAndFallbackHTTP(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	out, handled = i.Judge(ctx, "Bash", json.RawMessage(`{"command":"pwd"}`))
-	if !handled || calls != 0 || out.Action != "deny" || !strings.Contains(out.Message, "审核已取消") {
+	if !handled || calls != 0 || out.Action != "deny" || !strings.Contains(out.Message, "Review was canceled") {
 		t.Fatalf("cancellation was treated as fail-open approval: calls=%d out=%+v", calls, out)
 	}
 }

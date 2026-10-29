@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "已发布的 Release 标签，例如 v0.3.16"
+        description: "Published Release tag, e.g. v0.3.16"
         required: true
         type: string
   workflow_call:

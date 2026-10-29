@@ -30,25 +30,25 @@ const (
 	jwtTTL         = 7 * 24 * time.Hour
 	keyChars       = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
-	// 下限与 setup 页的前端校验一致——校验只放在前端等于没放，直接打 API 就能
-	// 绕过。上限是 bcrypt 的硬限制：超过 72 字节 GenerateFromPassword 会返回
-	// ErrPasswordTooLong，提前挡掉好过让用户收到一句含义不明的「密码加密失败」。
+	// The lower bound matches the setup page's frontend check: validating only on the frontend is no validation,
+	// since calling the API directly bypasses it. The upper bound is bcrypt's hard limit: past 72 bytes GenerateFromPassword returns
+	// ErrPasswordTooLong; rejecting it up front beats handing the user a vague "password hashing failed".
 	minPasswordRunes = 8
 	maxPasswordBytes = 72
 )
 
-// errDataSourceUnavailable 是密码相关读操作失败时统一的回复。这些 handler 绝不能
-// 把"读不到"当成"没有设置"：authInit 曾因此在数据库报错时放行，让未认证请求覆盖
-// 掉已有的管理员密码。
-const errDataSourceUnavailable = "数据源暂时不可用，请稍后重试"
+// errDataSourceUnavailable is the uniform reply when a password-related read fails. These handlers must never
+// treat "could not read" as "not set": authInit once let requests through on a DB error, letting an unauthenticated request overwrite
+// the existing admin password.
+const errDataSourceUnavailable = "Data source temporarily unavailable, please try again later"
 
-// validatePassword 返回空串表示通过，否则返回可直接展示给用户的中文原因。
+// validatePassword returns "" on success, otherwise a reason that can be shown to the user directly.
 func validatePassword(pw string) string {
 	if utf8.RuneCountInString(pw) < minPasswordRunes {
-		return fmt.Sprintf("密码长度至少 %d 位", minPasswordRunes)
+		return fmt.Sprintf("Password must be at least %d characters", minPasswordRunes)
 	}
 	if len(pw) > maxPasswordBytes {
-		return fmt.Sprintf("密码长度不能超过 %d 字节", maxPasswordBytes)
+		return fmt.Sprintf("Password must not exceed %d bytes", maxPasswordBytes)
 	}
 	return ""
 }
@@ -68,7 +68,7 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 			if data, rerr := os.ReadFile(legacy); rerr == nil {
 				if werr := os.WriteFile(path, data, 0o600); werr == nil {
 					_ = os.Remove(legacy)
-					log.Printf("[auth] JWT key 已从 %s 迁移到 %s（移出可浏览工作区）", legacy, path)
+					log.Printf("[auth] JWT key migrated from %s to %s (moved out of the browsable workspace)", legacy, path)
 				}
 			}
 		}
@@ -87,7 +87,7 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 	if err := os.WriteFile(path, buf, 0600); err != nil {
 		return nil, fmt.Errorf("write jwt key: %w", err)
 	}
-	log.Printf("[auth] 新 JWT key 已写入 %s", path)
+	log.Printf("[auth] new JWT key written to %s", path)
 	return buf, nil
 }
 
@@ -151,7 +151,7 @@ func (s *Server) authenticatedHash(w http.ResponseWriter, r *http.Request) (stri
 	}
 	claims, err := parseAuthJWT(extractToken(r), s.jwtKey)
 	if err != nil {
-		writeErr(w, 401, "token 无效或已过期，请重新登录")
+		writeErr(w, 401, "Token is invalid or expired, please log in again")
 		return "", 401
 	}
 	hash, err := s.readAuthPassword(r)
@@ -160,7 +160,7 @@ func (s *Server) authenticatedHash(w http.ResponseWriter, r *http.Request) (stri
 		return "", 503
 	}
 	if hash == "" || !hmac.Equal([]byte(claims.Credential), []byte(credentialBinding(s.jwtKey, hash))) {
-		writeErr(w, 401, "登录凭证已失效，请重新登录")
+		writeErr(w, 401, "Login credentials are no longer valid, please log in again")
 		return "", 401
 	}
 	return hash, 0
@@ -268,7 +268,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	}
 	if existing != "" {
 		s.auditAuth(r, "initialize", "rejected", "already_initialized")
-		writeErr(w, 403, "密码已设置")
+		writeErr(w, 403, "Password already set")
 		return
 	}
 	var req struct {
@@ -276,7 +276,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	}
 	if decodeAuth(w, r, &req) != nil {
 		s.auditAuth(r, "initialize", "rejected", "invalid_request")
-		writeErr(w, 400, "请求格式错误")
+		writeErr(w, 400, "Malformed request")
 		return
 	}
 	if msg := validatePassword(req.Password); msg != "" {
@@ -287,7 +287,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		s.auditAuth(r, "initialize", "unavailable", "hashing_failed")
-		writeErr(w, 500, "密码加密失败")
+		writeErr(w, 500, "Password hashing failed")
 		return
 	}
 	event := db.AuthAuditEvent{Action: "initialize", ClientIP: authClientIP(r)}
@@ -301,12 +301,12 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	}
 	logAuthEvent(event)
 	if !inserted {
-		writeErr(w, 403, "密码已设置")
+		writeErr(w, 403, "Password already set")
 		return
 	}
 	token, err := signJWT(s.jwtKey, string(hash))
 	if err != nil {
-		writeErr(w, 500, "token 生成失败")
+		writeErr(w, 500, "Token generation failed")
 		return
 	}
 	writeJSON(w, 200, map[string]any{"token": token})
@@ -329,7 +329,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	if decodeAuth(w, r, &req) != nil {
 		s.auditAuth(r, "password_change", "rejected", "invalid_request")
-		writeErr(w, 400, "请求格式错误")
+		writeErr(w, 400, "Malformed request")
 		return
 	}
 	if msg := validatePassword(req.NewPassword); msg != "" {
@@ -349,15 +349,15 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		}
 		logAuthEvent(event)
 		if locked > 0 {
-			authRetry(w, locked, "登录暂时锁定，请稍后重试")
+			authRetry(w, locked, "Login temporarily locked, please try again later")
 			return
 		}
-		writeErr(w, 401, "当前密码错误")
+		writeErr(w, 401, "Current password is incorrect")
 		return
 	}
 	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
 	if err != nil {
-		writeErr(w, 500, "密码加密失败")
+		writeErr(w, 500, "Password hashing failed")
 		return
 	}
 	event := db.AuthAuditEvent{Action: "password_change", ClientIP: authClientIP(r)}
@@ -371,7 +371,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	logAuthEvent(event)
 	if !changed {
-		writeErr(w, 409, "密码已变化，请重新登录后重试")
+		writeErr(w, 409, "Password has changed, please log in again and retry")
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})
@@ -390,7 +390,7 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if decodeAuth(w, r, &req) != nil {
 		s.auditAuth(r, "login", "rejected", "invalid_request")
-		writeErr(w, 400, "请求格式错误")
+		writeErr(w, 400, "Malformed request")
 		return
 	}
 	hash, err := s.readAuthPassword(r)
@@ -401,7 +401,7 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if hash == "" {
 		s.auditAuth(r, "login", "rejected", "not_initialized")
-		writeErr(w, 403, "密码未初始化，请先设置密码")
+		writeErr(w, 403, "Password not initialized, please set a password first")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -414,7 +414,7 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if locked > 0 {
 		s.auditAuth(r, "login", "rejected", "account_locked")
-		authRetry(w, locked, "登录暂时锁定，请稍后重试")
+		authRetry(w, locked, "Login temporarily locked, please try again later")
 		return
 	}
 	valid := req.Username == "ARTEX" && len(req.Password) <= maxPasswordBytes && bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)) == nil
@@ -427,16 +427,16 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	logAuthEvent(event)
 	if locked > 0 {
-		authRetry(w, locked, "登录暂时锁定，请稍后重试")
+		authRetry(w, locked, "Login temporarily locked, please try again later")
 		return
 	}
 	if !allowed {
-		writeErr(w, 401, "用户名或密码错误")
+		writeErr(w, 401, "Incorrect username or password")
 		return
 	}
 	token, err := signJWT(s.jwtKey, hash)
 	if err != nil {
-		writeErr(w, 500, "token 生成失败")
+		writeErr(w, 500, "Token generation failed")
 		return
 	}
 	writeJSON(w, 200, map[string]any{"token": token})

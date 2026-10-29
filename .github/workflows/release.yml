@@ -4,10 +4,10 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write # 创建 Release 需要
+  contents: write # required to create a Release
 
 jobs:
-  # ① 前端静态导出（一次），产物给交叉编译各平台复用
+  # (1) Static frontend export (once); the output is reused by every cross-compile target
   frontend:
     runs-on: ubuntu-latest
     steps:
@@ -26,7 +26,7 @@ jobs:
           name: web-dist
           path: web/out
 
-  # ② 五平台交叉编译（内嵌前端）+ 打 zip
+  # (2) Cross-compile for five platforms (frontend embedded) + zip
   binaries:
     needs: frontend
     runs-on: ubuntu-latest
@@ -55,8 +55,8 @@ jobs:
           ARTEX_BUILD_VERSION: ${{ github.ref_name }}
           ARTEX_SKIP_FRONTEND: "1"
           ARTEX_SKIP_NPM_CI: "1"
-          # UPX 自解压 ELF 在部分 Linux 内核、虚拟化和安全策略下会崩溃。
-          # Release 使用 Go linker 裁剪和 zip 压缩，优先保证可移植性。
+          # UPX self-extracting ELF binaries crash under some Linux kernels, virtualization, and security policies.
+          # Releases use Go linker stripping and zip compression, prioritizing portability.
           ARTEX_COMPRESS: "0"
           ARTEX_PACKAGE: "1"
           ARTEX_PACKAGE_DIR: dist
@@ -69,7 +69,7 @@ jobs:
         with:
           name: pkg-${{ matrix.goos }}-${{ matrix.goarch }}
           path: "dist/*.zip"
-  # ③ 汇总所有 zip → 创建 GitHub Release
+  # (3) Collect all zips -> create the GitHub Release
   release:
     needs: binaries
     runs-on: ubuntu-latest
@@ -89,8 +89,8 @@ jobs:
             dist/SHA256SUMS
           generate_release_notes: true
 
-  # ④ 校验正式 Release 产物 → 双架构实际运行 → 推 Docker Hub。
-  # 手工补发旧版本可单独运行 docker-release 工作流，不重发二进制或移动 tag。
+  # (4) Verify the published Release artifacts -> actually run on both architectures -> push to Docker Hub.
+  # To backfill an old version manually, run the docker-release workflow on its own; it does not re-publish binaries or move tags.
   docker:
     needs: release
     # Derivative repositories publish binaries without pushing the upstream image.
