@@ -2,7 +2,7 @@
  * api-recon coverage-mode preload script - reference template
  *
  * WARNING: not a general-purpose finished tool; adapt it to the target site before injecting.
- * Common changes: loginPathRe、stubs、neutralize.fields/success、apiPattern、mockTier、forward
+ * Common changes: loginPathRe, stubs, neutralize.fields/success, apiPattern, mockTier, forward
  *
  * Inject at document-start (CDP addScriptToEvaluateOnNewDocument or a userscript)
  * CONFIG fields should stay in sync with recon/config.json
@@ -190,7 +190,7 @@
 
   // --- mock helpers ---
   // Chinese alternatives match "not logged in" / "unauthorized" messages from Chinese-language targets.
-  const NEGATIVE_RE = /未登录|未授权|授权|not\s*login|unauthorized|forbidden/i;
+  const NEGATIVE_RE = /\u672a\u767b\u5f55|\u672a\u6388\u6743|\u6388\u6743|not\s*login|unauthorized|forbidden/i;
   const tier = CONFIG.mockTier || 'L1+L2';
 
   function patchJsonBody(text) {
