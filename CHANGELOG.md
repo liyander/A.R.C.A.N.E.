@@ -4,6 +4,12 @@ Notable changes to this project are recorded in this file. The format follows [K
 
 ## [Unreleased]
 
+### Security Research & Exploit Development
+
+- **Security Research**: a new module that analyzes a target for its security posture. A source scanner flags memory-safety and injection weaknesses (use-after-free, buffer/heap overflows, format strings, command and SQL injection, weak crypto, hardcoded secrets) with a CWE, severity, location, exploitability note and remediation. A binary analyzer reverse-engineers ELF/PE artifacts for their hardening posture — NX/DEP, PIE/ASLR, RELRO, stack canary, FORTIFY, stripped/static — and reports missing mitigations as ranked observations. An optional LLM pass adds a narrative assessment. New `secresearch` package, `security_analyses` table, `/api/secresearch/*` routes, and a **Security Research** page. Analysis is read-only.
+- **Exploit Development**: a new module that turns correlated SAST + DAST evidence for an authorized task into an exploitation plan and a proof-of-concept scaffold that demonstrates impact. Plans are anchored to an in-scope `task_id`, list the mitigations in play, and ship safe confirmation scaffolds (cyclic-pattern offset finder, ASan repro, boolean/timing/inert-marker web probes) — not weaponized exploits. New `exploitdev` package, `exploit_plans` table, `/api/exploitdev/*` routes, and an **Exploit Dev** page. Execution stays behind the intercept/approval gates. See [docs/security-research-exploit-dev.md](docs/security-research-exploit-dev.md).
+- The **Code Security** page now links onward to both modules.
+
 ### Rebrand and interface redesign
 
 - **The product is now A.R.C.A.N.E.** (Automatic Reconnaissance & Critical Attack Network Engine), with a new logo and favicon. Environment variables, the binary name, the module path and the sign-in username are unchanged so existing deployments keep working.

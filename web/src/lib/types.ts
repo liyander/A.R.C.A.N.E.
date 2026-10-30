@@ -1667,3 +1667,110 @@ export interface SastRouteScan {
   findings_updated: number;
   truncated: boolean;
 }
+
+// --- Security Research ---
+
+export interface SecObservation {
+  kind: "source" | "binary";
+  category: string;
+  cwe: string;
+  severity: string;
+  title: string;
+  detail: string;
+  file: string;
+  line: number;
+  evidence: string;
+  exploit: string;
+  mitigation: string;
+}
+
+export interface BinaryProfile {
+  name: string;
+  format: string;
+  arch: string;
+  bits: number;
+  nx: boolean;
+  pie: boolean;
+  relro: string;
+  canary: boolean;
+  fortify: boolean;
+  stripped: boolean;
+  static: boolean;
+}
+
+export interface SecReport {
+  target: string;
+  files_scanned: number;
+  observations: SecObservation[];
+  binaries: BinaryProfile[];
+  summary: string;
+}
+
+export interface SecurityAnalysis {
+  id: number;
+  task_id: number | null;
+  target: string;
+  source_url: string;
+  status: string;
+  files_scanned: number;
+  counts: Record<string, number>;
+  report?: SecReport;
+  summary: string;
+  created_at: string;
+}
+
+// --- Exploit Development ---
+
+export type ExploitStatus = "draft" | "reviewed" | "archived";
+
+export interface ExploitPlanDetail {
+  title: string;
+  objective: string;
+  confidence: string;
+  preconditions: string[];
+  mitigations_in_play: string[];
+  strategy: string[];
+  poc_scaffold: string;
+  poc_language: string;
+  verification: string[];
+  remediation: string[];
+  safety_notes: string;
+  narrative?: string;
+}
+
+export interface ExploitPlan {
+  id: number;
+  task_id: number;
+  sast_id: number | null;
+  finding_id: number | null;
+  software: string;
+  version: string;
+  vuln_class: string;
+  cwe: string;
+  severity: string;
+  confidence: string;
+  title: string;
+  status: ExploitStatus;
+  evidence?: Record<string, unknown>;
+  plan?: ExploitPlanDetail;
+  created_at: string;
+}
+
+export interface ExploitPlanInput {
+  task_id: number;
+  sast_id?: number;
+  finding_id?: number;
+  software?: string;
+  version?: string;
+  vuln_class?: string;
+  cwe?: string;
+  severity?: string;
+  location?: string;
+  route?: string;
+  param?: string;
+  nx?: boolean;
+  pie?: boolean;
+  canary?: boolean;
+  relro?: string;
+  enrich?: boolean;
+}

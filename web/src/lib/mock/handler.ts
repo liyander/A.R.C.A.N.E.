@@ -66,7 +66,13 @@ interface MockBindingSeed {
 // Preset traffic evidence per finding (finding id → bound captures). Requests matching each finding's meaning are chosen
 // so the demo detail page's "Linked traffic" section looks realistic.
 const mockFindingTrafficSeeds: Record<string, MockBindingSeed[]> = {
-  "f-1": [{ traffic_id: "x-2", role: "proof", note: "Injection payload in the q parameter; the response echoes an MSSQL error." }],
+  "f-1": [
+    {
+      traffic_id: "x-2",
+      role: "proof",
+      note: "Injection payload in the q parameter; the response echoes an MSSQL error.",
+    },
+  ],
   "f-2": [
     { traffic_id: "x-8", role: "baseline", note: "Own order id=1001, as the baseline." },
     { traffic_id: "x-9", role: "proof", note: "Changing to id=1002 reads another user's order." },
@@ -178,7 +184,8 @@ function advanceMockRetests() {
     if (Date.now() - Date.parse(retest.created_at) < 15000) continue;
     retest.status = "completed";
     retest.verdict = "inconclusive";
-    retest.summary = "The demo environment ran no real verification, so the finding's current status can't be confirmed.";
+    retest.summary =
+      "The demo environment ran no real verification, so the finding's current status can't be confirmed.";
     retest.evidence =
       "### Demo record\n\nLinked to the original finding. This environment isn't connected to a real agent and sent no requests to the target; run the retest in a real deployment.";
     retest.finished_at = new Date().toISOString();
@@ -275,7 +282,8 @@ function mockArchiveTask(taskID: string): MockTaskArchive {
           (archive.state === "archive_queued" || archive.state === "archiving"),
       ),
   );
-  if (dependent) throw new Error(`Task is directly inherited by unarchived task #${dependent.id} and can't be archived yet`);
+  if (dependent)
+    throw new Error(`Task is directly inherited by unarchived task #${dependent.id} and can't be archived yet`);
 
   const numericTaskID = mockArchiveTaskID(taskID);
   const assetIDs = mockAssets.filter((asset) => asset.task_ids.includes(numericTaskID)).map((asset) => asset.id);
@@ -358,7 +366,8 @@ function mockArchiveTask(taskID: string): MockTaskArchive {
 }
 
 function mockRestoreArchive(archive: MockTaskArchive): void {
-  if (archive.state !== "ready" && archive.state !== "restore_failed") throw new Error("The archive can't be restored in its current state");
+  if (archive.state !== "ready" && archive.state !== "restore_failed")
+    throw new Error("The archive can't be restored in its current state");
   archive.state = "restore_queued";
   archive.phase = "Waiting to restore";
   archive.progress = 0;
@@ -392,11 +401,13 @@ function mockRestoreArchive(archive: MockTaskArchive): void {
 }
 
 function mockDeleteArchive(archive: MockTaskArchive): void {
-  if (archive.state !== "ready" && archive.state !== "delete_failed") throw new Error("The archive can't be permanently deleted in its current state");
+  if (archive.state !== "ready" && archive.state !== "delete_failed")
+    throw new Error("The archive can't be permanently deleted in its current state");
   const dependent = mockTaskArchives.find(
     (candidate) => candidate.id !== archive.id && candidate.source_task_ids.includes(archive.task_id),
   );
-  if (dependent) throw new Error(`The archive is still depended on by task #${dependent.task_id} and can't be permanently deleted`);
+  if (dependent)
+    throw new Error(`The archive is still depended on by task #${dependent.task_id} and can't be permanently deleted`);
   archive.state = "delete_queued";
   archive.phase = "Waiting for permanent deletion";
   archive.progress = 0;
@@ -1012,24 +1023,69 @@ export async function mockHandle<T>(method: string, rawPath: string, body?: Body
 // ---- SAST / DAST correlation (demo data kept in memory) ----
 const mockSast = [
   {
-    id: 1, task_id: 1, tool: "semgrep", rule_id: "java.sql-injection", cwe: "CWE-89", severity: "high",
-    message: "Tainted value reaches a SQL query", file_path: "src/main/OrderDao.java", start_line: 42, end_line: 42,
-    route_hint: "/search", param_hint: "q", code_trace: ["src/main/SearchCtl.java:18 source: request parameter q", "src/main/OrderDao.java:42 sink: string-built query"],
-    status: "confirmed", created_at: "2026-07-25T12:00:00Z", verify_intent_id: null, confirmed_links: 1, suggested_links: 0,
+    id: 1,
+    task_id: 1,
+    tool: "semgrep",
+    rule_id: "java.sql-injection",
+    cwe: "CWE-89",
+    severity: "high",
+    message: "Tainted value reaches a SQL query",
+    file_path: "src/main/OrderDao.java",
+    start_line: 42,
+    end_line: 42,
+    route_hint: "/search",
+    param_hint: "q",
+    code_trace: [
+      "src/main/SearchCtl.java:18 source: request parameter q",
+      "src/main/OrderDao.java:42 sink: string-built query",
+    ],
+    status: "confirmed",
+    created_at: "2026-07-25T12:00:00Z",
+    verify_intent_id: null,
+    confirmed_links: 1,
+    suggested_links: 0,
   },
   {
-    id: 2, task_id: 1, tool: "semgrep", rule_id: "java.path-traversal", cwe: "CWE-22", severity: "medium",
-    message: "User input used to build a file path", file_path: "src/main/FileCtl.java", start_line: 77, end_line: 79,
-    route_hint: "", param_hint: "", code_trace: [],
-    status: "unverified", created_at: "2026-07-25T12:00:00Z", verify_intent_id: null, confirmed_links: 0, suggested_links: 0,
+    id: 2,
+    task_id: 1,
+    tool: "semgrep",
+    rule_id: "java.path-traversal",
+    cwe: "CWE-22",
+    severity: "medium",
+    message: "User input used to build a file path",
+    file_path: "src/main/FileCtl.java",
+    start_line: 77,
+    end_line: 79,
+    route_hint: "",
+    param_hint: "",
+    code_trace: [],
+    status: "unverified",
+    created_at: "2026-07-25T12:00:00Z",
+    verify_intent_id: null,
+    confirmed_links: 0,
+    suggested_links: 0,
   },
 ];
 const mockSastLinks = [
   {
-    id: 1, sast_id: 1, finding_id: 1, score: 95, method: "auto", status: "confirmed",
-    reasons: ["vulnerability class matches CWE-89 (sql injection)", "route /search appears in runtime evidence", "parameter q appears in runtime evidence"],
-    created_at: "2026-07-25T12:05:00Z", sast_message: "Tainted value reaches a SQL query", sast_cwe: "CWE-89",
-    sast_file: "src/main/OrderDao.java", sast_line: 42, finding_name: "Error-based SQL injection in the website search endpoint", finding_class: "SQL Injection",
+    id: 1,
+    sast_id: 1,
+    finding_id: 1,
+    score: 95,
+    method: "auto",
+    status: "confirmed",
+    reasons: [
+      "vulnerability class matches CWE-89 (sql injection)",
+      "route /search appears in runtime evidence",
+      "parameter q appears in runtime evidence",
+    ],
+    created_at: "2026-07-25T12:05:00Z",
+    sast_message: "Tainted value reaches a SQL query",
+    sast_cwe: "CWE-89",
+    sast_file: "src/main/OrderDao.java",
+    sast_line: 42,
+    finding_name: "Error-based SQL injection in the website search endpoint",
+    finding_class: "SQL Injection",
   },
 ];
 
@@ -1038,7 +1094,8 @@ function routeSast(m: string, path: string, q: URLSearchParams, b: Record<string
   if (path === "/sast/import") return { imported: 0, skipped_duplicates: 0, links_written: 0 };
   if (path === "/sast/correlate") return { links_written: 0 };
   if (path === "/sast/verify") return { queued: 0, skipped: mockSast.length, failed: null };
-  if (path === "/sast/routes/extract") return { files_scanned: 0, routes_found: 0, findings_updated: 0, truncated: false };
+  if (path === "/sast/routes/extract")
+    return { files_scanned: 0, routes_found: 0, findings_updated: 0, truncated: false };
   if (path === "/sast/correlations" && m === "GET") {
     const sastID = Number(q.get("sast_id") ?? 0);
     return { correlations: structuredClone(mockSastLinks.filter((l) => !sastID || l.sast_id === sastID)) };
@@ -1052,12 +1109,217 @@ function routeSast(m: string, path: string, q: URLSearchParams, b: Record<string
   return { ok: true };
 }
 
+const mockSecReport = {
+  target: "recovered/acme-cms",
+  files_scanned: 312,
+  summary:
+    "The reviewed code mixes a modern web tier with a legacy C image-processing library. The web tier is mostly parameterized, but the native library ships without PIE and without a stack canary, so the two buffer overflows below are the highest-priority risks. Prioritize rebuilding the native library with -fstack-protector-strong, -fPIE -pie and full RELRO, and replacing the unbounded copies.",
+  observations: [
+    {
+      kind: "source",
+      category: "buffer-overflow",
+      cwe: "CWE-120",
+      severity: "high",
+      title: "Unbounded copy into a fixed buffer",
+      file: "native/img/decode.c",
+      line: 184,
+      detail: "strcpy copies attacker-influenced metadata into a 64-byte stack buffer with no length check.",
+      evidence: "strcpy(name, hdr->title);",
+      exploit:
+        "A long title overruns the stack buffer; with no canary (see the binary profile) it can reach the saved return address.",
+      mitigation: "Use snprintf/strlcpy with the destination size, and rebuild with -fstack-protector-strong.",
+    },
+    {
+      kind: "source",
+      category: "use-after-free",
+      cwe: "CWE-416",
+      severity: "high",
+      title: "Possible use-after-free / double-free",
+      file: "native/img/cache.c",
+      line: 97,
+      detail:
+        "The cache entry is freed on the error path but the pointer is not nulled and is read again by the caller.",
+      evidence: "free(entry);",
+      exploit: "Reclaiming the freed chunk can hijack the later dereference of entry->decode.",
+      mitigation: "Null the pointer after free; adopt a sanitizer (ASan) in CI.",
+    },
+    {
+      kind: "source",
+      category: "sql-injection",
+      cwe: "CWE-89",
+      severity: "high",
+      title: "SQL built by string concatenation",
+      file: "web/src/dao/OrderDao.java",
+      line: 42,
+      detail: "A query is assembled with string concatenation around a SELECT.",
+      evidence: 'db.query("SELECT * FROM orders WHERE id=" + id)',
+      exploit: "Crafted input alters the query to read other users' orders.",
+      mitigation: "Use parameterized queries / prepared statements.",
+    },
+    {
+      kind: "binary",
+      category: "no-pie",
+      cwe: "CWE-'ASLR'",
+      severity: "medium",
+      title: "No PIE — image not randomized (weak ASLR)",
+      file: "libimg.so",
+      line: 0,
+      detail: "The native library loads at a fixed base, so its code and GOT addresses are known in advance.",
+      evidence: "ELF type ET_EXEC",
+      exploit: "Fixed .text provides ready code-reuse gadgets without an info leak.",
+      mitigation: "Compile and link position-independent: -fPIE -pie.",
+    },
+    {
+      kind: "binary",
+      category: "no-canary",
+      cwe: "CWE-121",
+      severity: "medium",
+      title: "No stack canary",
+      file: "libimg.so",
+      line: 0,
+      detail: "No stack-smashing protector was detected.",
+      evidence: "no __stack_chk_fail symbol",
+      exploit: "A linear stack overflow reaches the return address undetected.",
+      mitigation: "Build with -fstack-protector-strong.",
+    },
+  ],
+  binaries: [
+    {
+      name: "libimg.so",
+      format: "elf",
+      arch: "amd64",
+      bits: 64,
+      nx: true,
+      pie: false,
+      relro: "partial",
+      canary: false,
+      fortify: false,
+      stripped: true,
+      static: false,
+    },
+    {
+      name: "acme-cms",
+      format: "elf",
+      arch: "amd64",
+      bits: 64,
+      nx: true,
+      pie: true,
+      relro: "full",
+      canary: true,
+      fortify: true,
+      stripped: false,
+      static: false,
+    },
+  ],
+};
+
+const mockSecAnalyses = [
+  {
+    id: 1,
+    task_id: 3,
+    target: "recovered/acme-cms",
+    source_url: "https://github.com/acme/cms",
+    status: "complete",
+    files_scanned: 312,
+    counts: { high: 3, medium: 2 },
+    report: mockSecReport,
+    summary: mockSecReport.summary,
+    created_at: "2026-07-26T09:12:00Z",
+  },
+];
+
+const mockExploitPlans = [
+  {
+    id: 1,
+    task_id: 3,
+    sast_id: 1,
+    finding_id: 11,
+    software: "acme image library",
+    version: "libimg 2.3.1",
+    vuln_class: "buffer-overflow",
+    cwe: "CWE-120",
+    severity: "high",
+    confidence: "high",
+    title: "Confirm buffer overflow at native/img/decode.c:184",
+    status: "reviewed",
+    created_at: "2026-07-26T10:02:00Z",
+    plan: {
+      title: "Confirm buffer overflow at native/img/decode.c:184",
+      objective:
+        "Find the overflow offset and show that a controlled length reaches the saved return address, to size the impact.",
+      confidence: "high",
+      preconditions: [
+        "A debug build or a crash-observable instance of the target.",
+        "Control over the metadata title field reaching decode.c:184.",
+      ],
+      mitigations_in_play: [
+        "NX/DEP enabled — code injected into writable memory cannot execute; code reuse (ROP/ret2libc) would be required.",
+        "No PIE — the main image loads at a fixed base, so its addresses are known without a leak.",
+        "No stack canary — a linear overflow can reach the saved return address undetected.",
+        "RELRO: partial.",
+      ],
+      strategy: [
+        "Send a cyclic (De Bruijn) pattern of increasing length until the target faults.",
+        "Read the faulting address and map it back to the pattern to compute the exact offset to the saved return address.",
+        "Cross-reference the binary profile: with NX the next step would be code reuse — note this for the impact rating, do not build it.",
+        "Report the offset and the reachable state as the proof of impact.",
+      ],
+      poc_scaffold:
+        "#!/usr/bin/env python3\n# Buffer-overflow OFFSET-FINDER for acme image library libimg 2.3.1 at native/img/decode.c:184.\n# Sends a cyclic pattern and reads the fault address. Measures impact; builds no exploit.\nimport subprocess\n# ... cyclic(600) pattern sent to the ASan/debug build; map the fault back with pattern.index(...)\n",
+      poc_language: "python",
+      verification: [
+        "The debugger reports SIGSEGV at the computed offset.",
+        "The offset is captured in the finding evidence.",
+      ],
+      remediation: [
+        "Replace unbounded copies with length-checked equivalents.",
+        "Build with -fstack-protector-strong, -D_FORTIFY_SOURCE=2, -fPIE -pie, and full RELRO.",
+        "Add fuzzing for the parsing routine.",
+      ],
+      safety_notes:
+        "Run only against the authorized target of this task, in a non-production/instrumented build. The scaffold reproduces the fault to confirm it — it does not weaponize it.",
+    },
+  },
+];
+
+function routeSecResearch(m: string, path: string, _q: URLSearchParams, b: Record<string, unknown>): unknown {
+  if (path === "/secresearch/analyses" && m === "GET") return { analyses: structuredClone(mockSecAnalyses) };
+  if (path === "/secresearch/analyze" && m === "POST") {
+    void b;
+    return structuredClone(mockSecAnalyses[0]);
+  }
+  const idMatch = path.match(/^\/secresearch\/analyses\/(\d+)$/);
+  if (idMatch) {
+    if (m === "DELETE") return { deleted: true };
+    return structuredClone(mockSecAnalyses.find((a) => a.id === Number(idMatch[1])) ?? mockSecAnalyses[0]);
+  }
+  return { ok: true };
+}
+
+function routeExploit(m: string, path: string, q: URLSearchParams, b: Record<string, unknown>): unknown {
+  void q;
+  if (path === "/exploitdev/plans" && m === "GET") return { plans: structuredClone(mockExploitPlans) };
+  if (path === "/exploitdev/plans" && m === "POST") {
+    void b;
+    return structuredClone(mockExploitPlans[0]);
+  }
+  const idMatch = path.match(/^\/exploitdev\/plans\/(\d+)$/);
+  if (idMatch) {
+    if (m === "DELETE") return { deleted: true };
+    if (m === "PATCH") return { id: Number(idMatch[1]), status: (b.status as string) ?? "reviewed" };
+    return structuredClone(mockExploitPlans.find((p) => p.id === Number(idMatch[1])) ?? mockExploitPlans[0]);
+  }
+  return { ok: true };
+}
+
 function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Record<string, unknown>): unknown {
   const task = q.get("task") ?? undefined;
 
   if (path.startsWith("/sast/") || /^\/exploration\/findings\/[^/]+\/code-links$/.test(path)) {
     return routeSast(m, path, q, b);
   }
+  if (path.startsWith("/secresearch/")) return routeSecResearch(m, path, q, b);
+  if (path.startsWith("/exploitdev/")) return routeExploit(m, path, q, b);
 
   if (path === "/chat/mentions" && m === "GET") {
     const kind = q.get("kind") ?? "";
@@ -1069,7 +1331,12 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
         label: finding.name || finding.vulnclass,
         description: `${finding.severity} · ${finding.summary}`,
       })),
-      ...D.companies.map((company) => ({ kind: "company", id: company.id, label: company.name, description: "Company" })),
+      ...D.companies.map((company) => ({
+        kind: "company",
+        id: company.id,
+        label: company.name,
+        description: "Company",
+      })),
       ...D.assets.map((asset) => ({
         kind: asset.type,
         id: asset.id,
@@ -1702,7 +1969,8 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
       const rules: CompanyScopeRule[] = b.scope.map((candidate, index) => {
         if (typeof candidate === "string") {
           const issue = classifyCompanyScopeLine(candidate, index + 1);
-          if (!issue.rule || issue.error) throw new Error(`Scope entry ${index + 1} is invalid: ${issue.error ?? "unrecognized"}`);
+          if (!issue.rule || issue.error)
+            throw new Error(`Scope entry ${index + 1} is invalid: ${issue.error ?? "unrecognized"}`);
           return issue.rule;
         }
         const item = candidate as { kind?: unknown; value?: unknown };
@@ -1782,7 +2050,8 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     }
     const ids = [...new Set(Array.isArray(b.asset_ids) ? b.asset_ids.map(Number) : [])];
     const sourceSummary = String(b.source_summary ?? "").trim();
-    if (ids.length === 0 || ids.length > 100 || !sourceSummary) throw new Error("Select assets and enter a source note");
+    if (ids.length === 0 || ids.length > 100 || !sourceSummary)
+      throw new Error("Select assets and enter a source note");
     const requestedAssets = ids.map((id) => mockAssets.find((asset) => asset.id === id));
     if (requestedAssets.some((asset) => !asset)) throw new Error("Asset not found");
     const mutation: TaskAssetMutation = { requested: ids.length, attached: 0, existing: 0 };
@@ -1814,11 +2083,17 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     let mappings: Array<{ intentID: string; assetID: number; summary: string }> = [];
     if (seg[1] === "t-acme-web") {
       mappings = [
-        { intentID: "i3", assetID: 6, summary: "Admin feature enumeration intent selected from earlier subdomain discovery" },
+        {
+          intentID: "i3",
+          assetID: 6,
+          summary: "Admin feature enumeration intent selected from earlier subdomain discovery",
+        },
         { intentID: "i5", assetID: 3, summary: "Order endpoint test intent selected from the API task goal" },
       ];
     } else if (seg[1] === "t-acme-api") {
-      mappings = [{ intentID: "i5", assetID: 3, summary: "Order endpoint test intent selected from the API task goal" }];
+      mappings = [
+        { intentID: "i5", assetID: 3, summary: "Order endpoint test intent selected from the API task goal" },
+      ];
     }
     const sourceTaskID = mockTaskAssetID(seg[1]) ?? 0;
     const assets: IntentAsset[] = mappings.flatMap((mapping) => {
@@ -1867,7 +2142,8 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     if (!company) throw new Error("Company not found");
     const reset = b.reset === true;
     const scopeResult = mockScopeRows(company.id, b.scope, reset ? [] : (company.scope ?? []));
-    if (reset && scopeResult.invalid > 0) throw new Error("Company scope contains invalid rules; the existing scope was not overwritten");
+    if (reset && scopeResult.invalid > 0)
+      throw new Error("Company scope contains invalid rules; the existing scope was not overwritten");
     company.scope = reset ? scopeResult.rows : [...(company.scope ?? []), ...scopeResult.rows];
     return { added: scopeResult.rows.length, skipped: scopeResult.skipped, invalid: scopeResult.invalid };
   }
@@ -2270,7 +2546,10 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (path === "/settings/web-search/test") return { ok: true, count: 5, backend: D.settings.web_search_backend };
   if (path === "/settings/python/detect") return { python_interpreter: "/usr/bin/python3" };
   if (path === "/chat")
-    return { reply: "(demo) I've injected this suggestion as a high-priority intent; a work agent will run it soon.", mode: "hint" };
+    return {
+      reply: "(demo) I've injected this suggestion as a high-priority intent; a work agent will run it soon.",
+      mode: "hint",
+    };
   if (path === "/gc") return { removed: 0 };
 
   // ── Tool execution history ──
@@ -2439,7 +2718,10 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (path === "/skills" && m === "POST") return { name: String(b.name ?? "new-skill") };
   if (seg[0] === "skills" && seg[2] === "files" && seg.length === 3) return { files: ["SKILL.md"] };
   if (seg[0] === "skills" && seg[2] === "files" && seg.length >= 4)
-    return { content: "# SKILL.md\n\n(demo) This is a sample description file for this skill.", file: seg.slice(3).join("/") };
+    return {
+      content: "# SKILL.md\n\n(demo) This is a sample description file for this skill.",
+      file: seg.slice(3).join("/"),
+    };
 
   // ── visibility ──
   if (seg[0] === "visibility" && m === "GET") return { agents: [] };
@@ -2453,7 +2735,8 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (seg[0] === "intercept" && seg[1] === "pending" && seg[3] === "decide") {
     const id = Number(seg[2]);
     const row = mockInterceptHistory.find((r) => r.id === id) ?? mockInterceptPending.find((r) => r.id === id);
-    if (row?.status !== "pending") throw new Error("The approval was already handled or doesn't exist; refresh the records");
+    if (row?.status !== "pending")
+      throw new Error("The approval was already handled or doesn't exist; refresh the records");
     if (b.decision !== "allowed" && b.decision !== "denied") throw new Error("Invalid approval action");
     row.status = b.decision;
     row.decided_at = new Date().toISOString();
@@ -2476,11 +2759,18 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (path === "/intercept/history" || (seg[0] === "intercept" && seg[1] === "task")) {
     const status = q.get("status") || "";
     const decisionSource = q.get("decision_source") || "";
-    if (status && !["pending", "allowed", "denied", "timeout"].includes(status)) throw new Error("Invalid approval status");
-    if (decisionSource && !["model", "rule", "unknown"].includes(decisionSource)) throw new Error("Invalid verdict source");
+    if (status && !["pending", "allowed", "denied", "timeout"].includes(status))
+      throw new Error("Invalid approval status");
+    if (decisionSource && !["model", "rule", "unknown"].includes(decisionSource))
+      throw new Error("Invalid verdict source");
     const filtered = mockInterceptHistory.filter((row) => {
       const source =
-        row.decision_source || (row.rule_id ? "rule" : row.reason?.startsWith("[Model]") || row.reason?.startsWith("[\u6a21\u578b]") ? "model" : "unknown");
+        row.decision_source ||
+        (row.rule_id
+          ? "rule"
+          : row.reason?.startsWith("[Model]") || row.reason?.startsWith("[\u6a21\u578b]")
+            ? "model"
+            : "unknown");
       return (
         (seg[1] !== "task" || row.task_id === decodeURIComponent(seg[2])) &&
         (!status || row.status === status) &&

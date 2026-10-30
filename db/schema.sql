@@ -1442,3 +1442,42 @@ CREATE TABLE IF NOT EXISTS finding_correlations (
     UNIQUE (sast_id, finding_id)
 );
 CREATE INDEX IF NOT EXISTS idx_finding_correlations_finding ON finding_correlations(finding_id);
+
+-- Security Research. Each row is one analysis run over a workspace directory
+-- and/or binaries; the report (observations + binary profiles) is stored as
+-- JSON so the deterministic analyzers can evolve without a migration.
+CREATE TABLE IF NOT EXISTS security_analyses (
+    id            BIGSERIAL PRIMARY KEY,
+    task_id       BIGINT REFERENCES tasks(id) ON DELETE SET NULL,
+    target        TEXT NOT NULL DEFAULT '',        -- workspace path / source URL / binary name
+    source_url    TEXT NOT NULL DEFAULT '',        -- provenance when fetched from a repo
+    status        TEXT NOT NULL DEFAULT 'complete',-- complete / error
+    files_scanned INT NOT NULL DEFAULT 0,
+    counts        JSONB NOT NULL DEFAULT '{}',     -- severity -> count
+    report        JSONB NOT NULL DEFAULT '{}',     -- secresearch.Report
+    summary       TEXT NOT NULL DEFAULT '',        -- optional LLM narrative
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_security_analyses_task ON security_analyses(task_id, id DESC);
+
+-- Exploit Development. Each row is a proof-of-concept plan for one finding on an
+-- authorized task, synthesized from SAST/DAST evidence. plan holds the structured
+-- exploitdev.Plan; execution stays behind the intercept/approval system.
+CREATE TABLE IF NOT EXISTS exploit_plans (
+    id          BIGSERIAL PRIMARY KEY,
+    task_id     BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    sast_id     BIGINT REFERENCES sast_findings(id) ON DELETE SET NULL,
+    finding_id  BIGINT REFERENCES findings(id) ON DELETE SET NULL,
+    software    TEXT NOT NULL DEFAULT '',
+    version     TEXT NOT NULL DEFAULT '',
+    vuln_class  TEXT NOT NULL DEFAULT '',
+    cwe         TEXT NOT NULL DEFAULT '',
+    severity    TEXT NOT NULL DEFAULT '',
+    confidence  TEXT NOT NULL DEFAULT '',
+    title       TEXT NOT NULL DEFAULT '',
+    status      TEXT NOT NULL DEFAULT 'draft',   -- draft / reviewed / archived
+    evidence    JSONB NOT NULL DEFAULT '{}',     -- exploitdev.Evidence
+    plan        JSONB NOT NULL DEFAULT '{}',     -- exploitdev.Plan
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_exploit_plans_task ON exploit_plans(task_id, id DESC);

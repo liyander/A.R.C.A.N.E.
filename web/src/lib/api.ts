@@ -26,6 +26,7 @@ import type {
   CompanyScopeRule,
   Conversation,
   ConvTokenSummary,
+  CorrelationStatus,
   CoverageAssetRefs,
   CoverageGraphData,
   DailyTokenBucket,
@@ -33,6 +34,9 @@ import type {
   DeleteTaskResult,
   Edge,
   EvidenceBodyPreview,
+  ExploitPlan,
+  ExploitPlanInput,
+  ExploitStatus,
   ExplorationNodePage,
   ExplorationNodeQuery,
   Finding,
@@ -71,15 +75,15 @@ import type {
   NotificationMeta,
   PromptVar,
   PromptVersion,
-  SessionTokenUsage,
-  Settings,
-  Severity,
   SastCorrelation,
   SastFinding,
   SastImportResult,
   SastRouteScan,
   SastStatus,
-  CorrelationStatus,
+  SecurityAnalysis,
+  SessionTokenUsage,
+  Settings,
+  Severity,
   SkillCall,
   SkillItem,
   SSProject,
@@ -661,6 +665,33 @@ export const api = {
     a.remove();
     URL.revokeObjectURL(url);
   },
+
+  // Security Research
+  secAnalyze: (dir: string, opts: { task?: string; sourceUrl?: string; enrich?: boolean } = {}) =>
+    post<SecurityAnalysis>("/secresearch/analyze", {
+      dir,
+      source_url: opts.sourceUrl,
+      task_id: opts.task ? Number(opts.task) : undefined,
+      enrich: opts.enrich ?? false,
+    }),
+  secAnalyses: (task?: string) =>
+    get<{ analyses: SecurityAnalysis[] }>(
+      `/secresearch/analyses${task ? `?task_id=${encodeURIComponent(task)}` : ""}`,
+    ).then((r) => r.analyses),
+  secAnalysis: (id: number) => get<SecurityAnalysis>(`/secresearch/analyses/${id}`),
+  secDelete: (id: number) => del<{ deleted: boolean }>(`/secresearch/analyses/${id}`),
+
+  // Exploit Development
+  exploitPlans: (task?: string) =>
+    get<{ plans: ExploitPlan[] }>(`/exploitdev/plans${task ? `?task_id=${encodeURIComponent(task)}` : ""}`).then(
+      (r) => r.plans,
+    ),
+  exploitPlan: (id: number) => get<ExploitPlan>(`/exploitdev/plans/${id}`),
+  exploitCreate: (input: ExploitPlanInput) => post<ExploitPlan>("/exploitdev/plans", input),
+  exploitSetStatus: (id: number, status: ExploitStatus) =>
+    patch<{ id: number; status: string }>(`/exploitdev/plans/${id}`, { status }),
+  exploitDelete: (id: number) => del<{ deleted: boolean }>(`/exploitdev/plans/${id}`),
+
   getFinding: (id: string, contextTaskId?: string) =>
     get<Finding>(
       `/exploration/findings/${id}${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`,
@@ -897,8 +928,7 @@ export const api = {
   // Channels are multi-instance resources (one type can have multiple bots, each with its own filters), so they form their own group
   // instead of being stuffed into the flat settings key/values.
   notifyMeta: () => get<NotificationMeta>(`/notify/meta`),
-  notifyChannels: () =>
-    get<{ channels: NotificationChannel[] }>(`/notify/channels`).then((r) => arr(r.channels)),
+  notifyChannels: () => get<{ channels: NotificationChannel[] }>(`/notify/channels`).then((r) => arr(r.channels)),
   notifyCreateChannel: (payload: {
     name: string;
     kind: string;

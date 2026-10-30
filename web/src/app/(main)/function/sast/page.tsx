@@ -117,7 +117,15 @@ export default function SastPage() {
           </h1>
           <p className="text-muted-foreground text-sm">
             Import static-analysis (SARIF) results and link each code flaw to the runtime finding that proves it is
-            exploitable.
+            exploitable. Next steps:{" "}
+            <a href="/function/research" className="text-primary underline-offset-4 hover:underline">
+              Security Research
+            </a>{" "}
+            to analyze code and binaries, and{" "}
+            <a href="/function/exploitdev" className="text-primary underline-offset-4 hover:underline">
+              Exploit Dev
+            </a>{" "}
+            to build a proof-of-concept from a finding.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

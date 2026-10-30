@@ -20,6 +20,7 @@ Go backend · PostgreSQL · Next.js console
 - [Screenshots](#screenshots)
 - [Quick start on Windows (one file)](#quick-start-on-windows-one-file)
 - [SAST / DAST correlation](#sast--dast-correlation)
+- [Security Research & Exploit Development](#security-research--exploit-development)
 - [Installation](#installation) · [Updating](#updating) · [Configuration](#configuration)
 - [Development](#development) · [System architecture](#system-architecture)
 - [License and disclaimer](#license-and-disclaimer)
@@ -47,6 +48,7 @@ A.R.C.A.N.E. runs teams of LLM agents against an authorised scope and keeps ever
 - **New name and identity.** The project is now **A.R.C.A.N.E.**, with a new logo and favicon.
 - **Redesigned console.** IBM Plex type, a paper/ink light theme and a graphite dark theme (dark by default), one teal signal colour kept separate from severity colours, hairline borders instead of shadows, a flat sidebar and new sign-in and setup pages.
 - **SAST / DAST correlation engine** with a **Code Security** page, route extraction from source, one-click verification tasks and SARIF export.
+- **Security Research** and **Exploit Development** modules: analyze source and binaries for their security posture, and turn correlated evidence for an authorized task into a proof-of-concept plan.
 - **One-file Windows launcher**: `run-arcane-windows.bat` builds, provisions PostgreSQL and starts everything.
 - **English throughout**: the interface, prompts, docs and comments are in English.
 
@@ -65,6 +67,10 @@ See [CHANGELOG.md](CHANGELOG.md) for details.
 | Task detail (sessions, exploration graph, findings, report) | Code Security (SAST / DAST) |
 | :---: | :---: |
 | ![Task detail](screenshots/task-detail.png) | ![Code Security](screenshots/sast.png) |
+
+| Security Research | Exploit Development |
+| :---: | :---: |
+| ![Security Research](screenshots/research.png) | ![Exploit Development](screenshots/exploitdev.png) |
 
 | Findings | Assets |
 | :---: | :---: |
@@ -110,6 +116,28 @@ Bring static-analysis results into the same place as runtime findings:
 5. **Export** SARIF with the correlation status attached, ready for GitHub code scanning or CI gates.
 
 Full API and scoring details: [docs/sast-dast-correlation.md](docs/sast-dast-correlation.md).
+
+---
+
+## Security Research & Exploit Development
+
+Two features build on the correlation engine — from *finding* weaknesses to *assessing*
+and *proving* them, for authorized engagements.
+
+**Security Research** (sidebar → *Security Research*) analyzes a target and produces an
+assessment. It scans source for memory-safety and injection weaknesses (use-after-free,
+buffer overflows, format strings, command/SQL injection, …) and reverse-engineers
+binaries for their hardening posture — NX/DEP, PIE/ASLR, RELRO, stack canary, FORTIFY.
+Every result carries a CWE, severity, location, an exploitability note and a remediation.
+Analysis is read-only; it identifies and explains weaknesses, it does not run anything.
+
+**Exploit Development** (sidebar → *Exploit Dev*) turns correlated SAST + DAST evidence
+for an **authorized task** into an exploitation plan and a proof-of-concept scaffold that
+*demonstrates* impact (reproduce and observe). A plan is always anchored to an in-scope
+task, lists the mitigations in play, and keeps the PoC non-destructive; running anything
+goes through the intercept/approval gates. It is not a weaponized-exploit generator.
+
+Full details: [docs/security-research-exploit-dev.md](docs/security-research-exploit-dev.md).
 
 ---
 
