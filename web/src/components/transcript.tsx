@@ -137,11 +137,11 @@ function ActivityTime({ ts }: { ts: string }) {
   return (
     <time
       dateTime={date.toISOString()}
-      title={date.toLocaleString("zh-CN")}
+      title={date.toLocaleString("en-US")}
       className="text-[10px] text-muted-foreground tabular-nums"
       suppressHydrationWarning
     >
-      {date.toLocaleString("zh-CN", {
+      {date.toLocaleString("en-US", {
         month: "2-digit",
         day: "2-digit",
         hour: "2-digit",
@@ -182,7 +182,7 @@ function toolInputText(tool: string, raw: string): string {
 }
 
 // InterceptCard renders an inline intercept_request approval card. The pending_id
-// is extracted from the summary (format: "Tool X requests approval (#N)"; legacy "工具 X 请求审批 (#N)") so buttons are
+// is extracted from the summary (format: "Tool X requests approval (#N)"; legacy Chinese wording is still matched) so buttons are
 // available immediately without waiting for the detail load.
 function InterceptCard({
   step,
@@ -198,7 +198,7 @@ function InterceptCard({
   }, [step.summary]);
 
   const toolName = React.useMemo(() => {
-    const m = /(?:Tool|工具)\s+(\S+)\s+(?:requests|请求)/.exec(step.summary);
+    const m = /(?:Tool|\u5de5\u5177)\s+(\S+)\s+(?:requests|\u8bf7\u6c42)/.exec(step.summary);
     return m ? m[1] : step.summary;
   }, [step.summary]);
 

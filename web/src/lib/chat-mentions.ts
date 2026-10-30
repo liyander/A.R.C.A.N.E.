@@ -53,18 +53,18 @@ export function mentionToken(item: ChatMention) {
 
 // Tokens written before the UI was translated use Chinese type names; the backend still accepts them.
 const legacyMentionLabels: Record<string, string> = {
-  漏洞: "Finding",
-  资产: "Asset",
-  企业: "Company",
-  接口: "Endpoint",
-  应用: "App",
-  域名: "Domain",
-  子域名: "Subdomain",
-  服务: "Service",
+  "\u6f0f\u6d1e": "Finding",
+  "\u8d44\u4ea7": "Asset",
+  "\u4f01\u4e1a": "Company",
+  "\u63a5\u53e3": "Endpoint",
+  "\u5e94\u7528": "App",
+  "\u57df\u540d": "Domain",
+  "\u5b50\u57df\u540d": "Subdomain",
+  "\u670d\u52a1": "Service",
 };
 
 export function selectedMentions(value: string) {
-  return [...value.matchAll(/@\[(Finding|Asset|Company|Endpoint|IP|App|Domain|Subdomain|Service|漏洞|资产|企业|接口|应用|域名|子域名|服务)#([0-9]+)(?: ([^\]\r\n]*))?\]/g)].map(
+  return [...value.matchAll(/@\[(Finding|Asset|Company|Endpoint|IP|App|Domain|Subdomain|Service|\u6f0f\u6d1e|\u8d44\u4ea7|\u4f01\u4e1a|\u63a5\u53e3|\u5e94\u7528|\u57df\u540d|\u5b50\u57df\u540d|\u670d\u52a1)#([0-9]+)(?: ([^\]\r\n]*))?\]/g)].map(
     (match) => ({
       token: match[0],
       label: `${legacyMentionLabels[match[1]] ?? match[1]} #${match[2]}${match[3] ? ` · ${match[3]}` : ""}`,
