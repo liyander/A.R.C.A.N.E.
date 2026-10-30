@@ -307,7 +307,7 @@ export function UpdateCard() {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          One-click update relies on the supervisor script to restart the program. Start ARTEX with{" "}
+          One-click update relies on the supervisor script to restart the program. Start A.R.C.A.N.E. with{" "}
           <span className="font-mono">start.sh</span> (<span className="font-mono">start.bat</span> on Windows); if you
           run the artex binary directly, it will not be restarted after it exits.
         </p>

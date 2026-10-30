@@ -1401,3 +1401,44 @@ CREATE INDEX IF NOT EXISTS idx_notification_deliveries_batch
     ON notification_deliveries(batch_id) WHERE batch_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_notification_deliveries_channel
     ON notification_deliveries(channel_id, id DESC);
+
+-- ---------------------------------------------------------------------------
+-- SAST / DAST correlation. sast_findings holds static-analysis results imported
+-- (e.g. from SARIF); finding_correlations links them to runtime findings
+-- (findings table) that prove the flaw is exploitable.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS sast_findings (
+    id          BIGSERIAL PRIMARY KEY,
+    task_id     BIGINT REFERENCES tasks(id) ON DELETE SET NULL,
+    tool        TEXT NOT NULL DEFAULT '',
+    rule_id     TEXT NOT NULL DEFAULT '',
+    cwe         TEXT NOT NULL DEFAULT '',        -- normalized, e.g. CWE-89
+    severity    TEXT NOT NULL DEFAULT '',        -- critical / high / medium / low
+    message     TEXT NOT NULL DEFAULT '',
+    file_path   TEXT NOT NULL DEFAULT '',
+    start_line  INT NOT NULL DEFAULT 0,
+    end_line    INT NOT NULL DEFAULT 0,
+    route_hint  TEXT NOT NULL DEFAULT '',        -- HTTP route the sink is reachable from, when known
+    param_hint  TEXT NOT NULL DEFAULT '',        -- request parameter feeding the sink, when known
+    code_trace  JSONB NOT NULL DEFAULT '[]',     -- source -> sink data-flow steps
+    fingerprint TEXT NOT NULL,                   -- dedup key
+    status      TEXT NOT NULL DEFAULT 'unverified', -- unverified / confirmed / false_positive
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (fingerprint)
+);
+ALTER TABLE sast_findings ADD COLUMN IF NOT EXISTS verify_intent_id BIGINT; -- exploration intent created to verify this finding
+CREATE INDEX IF NOT EXISTS idx_sast_findings_task ON sast_findings(task_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_sast_findings_cwe ON sast_findings(cwe);
+
+CREATE TABLE IF NOT EXISTS finding_correlations (
+    id          BIGSERIAL PRIMARY KEY,
+    sast_id     BIGINT NOT NULL REFERENCES sast_findings(id) ON DELETE CASCADE,
+    finding_id  BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    score       INT NOT NULL DEFAULT 0,          -- 0..100
+    method      TEXT NOT NULL DEFAULT 'auto',    -- auto / manual
+    status      TEXT NOT NULL DEFAULT 'suggested', -- suggested / confirmed / rejected
+    reasons     JSONB NOT NULL DEFAULT '[]',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (sast_id, finding_id)
+);
+CREATE INDEX IF NOT EXISTS idx_finding_correlations_finding ON finding_correlations(finding_id);

@@ -1009,8 +1009,55 @@ export async function mockHandle<T>(method: string, rawPath: string, body?: Body
   return route(m, path, seg, q, b) as T;
 }
 
+// ---- SAST / DAST correlation (demo data kept in memory) ----
+const mockSast = [
+  {
+    id: 1, task_id: 1, tool: "semgrep", rule_id: "java.sql-injection", cwe: "CWE-89", severity: "high",
+    message: "Tainted value reaches a SQL query", file_path: "src/main/OrderDao.java", start_line: 42, end_line: 42,
+    route_hint: "/search", param_hint: "q", code_trace: ["src/main/SearchCtl.java:18 source: request parameter q", "src/main/OrderDao.java:42 sink: string-built query"],
+    status: "confirmed", created_at: "2026-07-25T12:00:00Z", verify_intent_id: null, confirmed_links: 1, suggested_links: 0,
+  },
+  {
+    id: 2, task_id: 1, tool: "semgrep", rule_id: "java.path-traversal", cwe: "CWE-22", severity: "medium",
+    message: "User input used to build a file path", file_path: "src/main/FileCtl.java", start_line: 77, end_line: 79,
+    route_hint: "", param_hint: "", code_trace: [],
+    status: "unverified", created_at: "2026-07-25T12:00:00Z", verify_intent_id: null, confirmed_links: 0, suggested_links: 0,
+  },
+];
+const mockSastLinks = [
+  {
+    id: 1, sast_id: 1, finding_id: 1, score: 95, method: "auto", status: "confirmed",
+    reasons: ["vulnerability class matches CWE-89 (sql injection)", "route /search appears in runtime evidence", "parameter q appears in runtime evidence"],
+    created_at: "2026-07-25T12:05:00Z", sast_message: "Tainted value reaches a SQL query", sast_cwe: "CWE-89",
+    sast_file: "src/main/OrderDao.java", sast_line: 42, finding_name: "Error-based SQL injection in the website search endpoint", finding_class: "SQL Injection",
+  },
+];
+
+function routeSast(m: string, path: string, q: URLSearchParams, b: Record<string, unknown>): unknown {
+  if (path === "/sast/findings" && m === "GET") return { findings: structuredClone(mockSast) };
+  if (path === "/sast/import") return { imported: 0, skipped_duplicates: 0, links_written: 0 };
+  if (path === "/sast/correlate") return { links_written: 0 };
+  if (path === "/sast/verify") return { queued: 0, skipped: mockSast.length, failed: null };
+  if (path === "/sast/routes/extract") return { files_scanned: 0, routes_found: 0, findings_updated: 0, truncated: false };
+  if (path === "/sast/correlations" && m === "GET") {
+    const sastID = Number(q.get("sast_id") ?? 0);
+    return { correlations: structuredClone(mockSastLinks.filter((l) => !sastID || l.sast_id === sastID)) };
+  }
+  if (path.endsWith("/code-links")) {
+    const id = Number(path.split("/")[3]);
+    return { links: structuredClone(mockSastLinks.filter((l) => l.finding_id === id)) };
+  }
+  if (/^\/sast\/findings\/\d+\/verify$/.test(path)) return { task_id: "1", intent_id: "1", created: true };
+  void b;
+  return { ok: true };
+}
+
 function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Record<string, unknown>): unknown {
   const task = q.get("task") ?? undefined;
+
+  if (path.startsWith("/sast/") || /^\/exploration\/findings\/[^/]+\/code-links$/.test(path)) {
+    return routeSast(m, path, q, b);
+  }
 
   if (path === "/chat/mentions" && m === "GET") {
     const kind = q.get("kind") ?? "";

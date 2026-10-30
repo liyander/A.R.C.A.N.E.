@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
+import { ArcaneMark, ArcaneWordmark } from "@/components/arcane-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,30 +63,36 @@ export default function SetupPage() {
   return (
     <div className="flex h-dvh">
       {/* Left panel */}
-      <div className="hidden flex-col items-center justify-center bg-primary p-12 text-center lg:flex lg:w-1/3">
-        <div className="relative flex items-center justify-center">
-          <div className="absolute size-80 rounded-full border border-primary-foreground/10" />
-          <div className="absolute size-60 rounded-full border border-primary-foreground/15" />
-          <div className="absolute size-40 rounded-full border border-primary-foreground/20" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="ARTEX" width={160} height={160} className="relative brightness-0 invert" />
+      <div className="survey-grid hidden flex-col justify-between border-r bg-sidebar p-10 lg:flex lg:w-[44%]">
+        <div className="flex items-center gap-3">
+          <ArcaneMark className="size-10" />
+          <ArcaneWordmark />
+        </div>
+        <div className="space-y-2">
+          <p className="eyebrow">First run</p>
+          <p className="max-w-xs text-muted-foreground text-sm">
+            Automatic Reconnaissance &amp; Critical Attack Network Engine. Set the operator password to begin.
+          </p>
         </div>
       </div>
 
       {/* Right panel */}
-      <div className="flex w-full items-center justify-center bg-background p-8 lg:w-2/3">
-        <div className="w-full max-w-md space-y-10 py-24 lg:py-32">
-          <div className="space-y-4 text-center">
-            <h2 className="text-2xl font-medium tracking-tight">{unavailable ? "Unable to verify setup status" : "Set up password"}</h2>
-            <p className="mx-auto max-w-xl text-muted-foreground">
+      <div className="flex w-full items-center justify-center bg-background p-8 lg:w-[56%]">
+        <div className="reg-marks w-full max-w-sm space-y-8 p-8">
+          <div className="space-y-2">
+            <p className="eyebrow">Initial setup</p>
+            <h2 className="font-semibold text-2xl tracking-tight">
+              {unavailable ? "Unable to verify setup status" : "Set up password"}
+            </h2>
+            <p className="text-muted-foreground text-sm">
               {unavailable
                 ? "The backend or database is temporarily unavailable. To avoid overwriting an existing password on this instance, setup is temporarily disabled. Restore the service and try again."
-                : "First time using ARTEX? Set a sign-in password for your account (at least 8 characters)"}
+                : "First time using A.R.C.A.N.E.? Set a sign-in password for your account (at least 8 characters)"}
             </p>
           </div>
           {unavailable ? (
             <div className="flex flex-col gap-4">
-              {error && <p className="text-center text-sm text-destructive">{error}</p>}
+              {error && <p className="text-center text-destructive text-sm">{error}</p>}
               <Button type="button" className="w-full" onClick={() => window.location.reload()}>
                 Retry
               </Button>
@@ -115,7 +122,7 @@ export default function SetupPage() {
                   autoComplete="new-password"
                 />
               </div>
-              {error && <p className="text-sm text-destructive">{error}</p>}
+              {error && <p className="text-destructive text-sm">{error}</p>}
               <Button type="submit" className="w-full" disabled={loading || !password || !confirm}>
                 {loading ? "Saving..." : "Set password and sign in"}
               </Button>

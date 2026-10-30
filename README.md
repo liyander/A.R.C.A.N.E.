@@ -1,8 +1,14 @@
 <div align="center">
 
-# ARTEX
+<img src="web/public/logo.svg" alt="A.R.C.A.N.E. logo" width="72">
+
+# A.R.C.A.N.E.
+
+**Automatic Reconnaissance & Critical Attack Network Engine**
 
 An autonomous penetration-testing agent for enterprise attack surfaces (Go backend + Next.js frontend)
+
+> Formerly ARTEX. Environment variables (`ARTEX_*`), the binary name, the Go module path and the sign-in username keep the `ARTEX` name for compatibility.
 
 🌐 **Online demo (mock data)**: <https://artex-demo.mhtsec.com>
 
@@ -58,6 +64,12 @@ This repository is the **source-only backup of the last version** of the open-so
 | Intercept approval | Backend logs |
 | :---: | :---: |
 | ![Intercept](screenshots/intercept.png) | ![Logs](screenshots/logs.png) |
+
+---
+
+## SAST / DAST correlation
+
+Import static-analysis (SARIF) results and link each code flaw to the runtime finding that proves it is exploitable. Matches are scored by vulnerability class, route and parameter, with the reasons recorded, and can be confirmed, rejected or added by hand. See [docs/sast-dast-correlation.md](docs/sast-dast-correlation.md).
 
 ---
 
