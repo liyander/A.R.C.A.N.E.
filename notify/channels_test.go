@@ -39,7 +39,7 @@ func batchMsg(n int) Message {
 			Name:      "Finding" + itoa(i+1),
 			VulnClass: "XSS",
 			Severity:  "medium",
-			Summary:   "反射型跨站脚本",
+			Summary:   "Reflected cross-site scripting",
 			Assets:    []string{"target.example.com"},
 		})
 	}

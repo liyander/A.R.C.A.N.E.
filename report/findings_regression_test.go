@@ -14,7 +14,7 @@ import (
 
 func TestExportsPutUnknownSeverityAfterKnownLevels(t *testing.T) {
 	now := time.Date(2026, 10, 16, 0, 0, 0, 0, time.UTC)
-	for _, unknown := range []string{"info", "中危", "Critical", "typo", ""} {
+	for _, unknown := range []string{"info", "\u4e2d\u5371", "Critical", "typo", ""} {
 		t.Run(unknown, func(t *testing.T) {
 			levels := []string{unknown, "low", "high", "critical", "medium"}
 			findings := make([]*db.DBFinding, 0, len(levels))
@@ -72,12 +72,12 @@ func TestExportsOrderSameSeverityByNewestFirst(t *testing.T) {
 
 func TestFindingFilenamePreservesUTF8AndByteLimit(t *testing.T) {
 	for _, name := range []string{
-		strings.Repeat("登录付款流程", 30),
+		strings.Repeat("\u767b\u5f55\u4ed8\u6b3e\u6d41\u7a0b", 30),
 		strings.Repeat("é", 100),
 		strings.Repeat("A", 300),
-		strings.Repeat("A", 112) + "中",
-		"../../\\报告\x00\r\n",
-		"invalid\xff\xfe" + strings.Repeat("中", 100),
+		strings.Repeat("A", 112) + "\u4e2d",
+		"../../\\\u62a5\u544a\x00\r\n",
+		"invalid\xff\xfe" + strings.Repeat("\u4e2d", 100),
 	} {
 		filename := FindingFilename(&db.DBFinding{ID: 123, Name: name, Severity: "high"})
 		if !utf8.ValidString(filename) {
@@ -90,7 +90,7 @@ func TestFindingFilenamePreservesUTF8AndByteLimit(t *testing.T) {
 			t.Fatalf("unsafe filename: %q", filename)
 		}
 	}
-	if got := FindingFilename(&db.DBFinding{ID: 123, Name: "SQL注入", Severity: "critical"}); got != "critical_SQL注入__123.md" {
+	if got := FindingFilename(&db.DBFinding{ID: 123, Name: "SQL\u6ce8\u5165", Severity: "critical"}); got != "critical_SQL\u6ce8\u5165__123.md" {
 		t.Fatalf("short filename changed: %q", got)
 	}
 }

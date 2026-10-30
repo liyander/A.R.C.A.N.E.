@@ -748,7 +748,7 @@ WHERE t.active_llm_profile_id IS NULL
 
 -- Task test scope (the asset coverage denominator + authorization boundary).
 --   Auto-filled (source='auto'): top-level insertAssets adds a conservative scope based on the asset types the worker explicitly inserted
---     （root_domain→root_domain，subdomain/service/endpoint→subdomain(host)，ip→ip）；
+--     (root_domain→root_domain, subdomain/service/endpoint→subdomain(host), ip→ip);
 --     side-effect-derived assets don't enter the scope (the hook is at the handler top level; derivation happens inside the db layer).
 --   Agent-filled (source='agent'): add_task_scope adds company/root_domain/subdomain/ip.
 -- Coverage = among assets matching active rows (denominator), the share anchored by fact nodes (numerator).
@@ -1077,7 +1077,7 @@ CREATE TABLE IF NOT EXISTS intercept_pending (
     tool_input      JSONB NOT NULL DEFAULT '{}',
     status          TEXT NOT NULL DEFAULT 'pending'
                         CHECK (status IN ('pending', 'allowed', 'denied', 'timeout')),
-    -- Verdict reason: the rule message on a rule match; for an LLM fallback verdict, the model's short reason (prefix [Model]; legacy rows use [模型]).
+    -- Verdict reason: the rule message on a rule match; for an LLM fallback verdict, the model's short reason (prefix [Model]; legacy rows use the Chinese "model" tag in brackets).
     reason          TEXT NOT NULL DEFAULT '',
     decided_at      TIMESTAMPTZ,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -1090,7 +1090,7 @@ ALTER TABLE intercept_pending ADD COLUMN IF NOT EXISTS reason TEXT NOT NULL DEFA
 ALTER TABLE intercept_pending ADD COLUMN IF NOT EXISTS audit JSONB;
 ALTER TABLE intercept_pending ADD COLUMN IF NOT EXISTS decision_source TEXT NOT NULL DEFAULT '';
 UPDATE intercept_pending SET decision_source=CASE WHEN rule_id IS NOT NULL THEN 'rule'
- WHEN reason LIKE '[Model]%' OR reason LIKE '[模型]%' THEN 'model' ELSE 'unknown' END WHERE decision_source='';
+ WHEN reason LIKE '[Model]%' OR reason LIKE U&'[\6A21\578B]%' THEN 'model' ELSE 'unknown' END WHERE decision_source='';
 
 -- =====================================================================
 -- L. Vulnerability finding persistence

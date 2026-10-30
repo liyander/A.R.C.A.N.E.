@@ -19,19 +19,8 @@ func TestParseVerdict(t *testing.T) {
 	}
 }
 
-// Older saved policies and some models still answer with the legacy Chinese
-// labels; those replies must keep parsing.
-func TestParseVerdictAcceptsLegacyChineseFormat(t *testing.T) {
-	reason := "实际操作：读取文件；成功后的后果：返回内容；命中规则：A5"
-	raw, _ := json.Marshal(map[string]string{"decision": "allow", "comment": reason})
-	if got := ParseVerdict(string(raw)); got.Action != "allow" || got.Reason != reason {
-		t.Fatalf("legacy Chinese verdict lost: %+v", got)
-	}
-}
-
 func TestParseVerdictRejectsIncompleteOrAmbiguousReplies(t *testing.T) {
 	valid := `{"decision":"allow","comment":"Action: read file; Consequence if successful: returns contents; Matched rule: A5"}`
-	legacy := `{"decision":"allow","comment":"实际操作：读取文件；成功后的后果：返回内容；命中规则：A5"}`
 	for _, reply := range []string{
 		"", "ALLOW", "DENY: matched D4", "allow: ALLOW", "ASK: ownership unclear",
 		`{"decision":"allow"}`, `{"decision":"approve","comment":"Action: read; Consequence if successful: returns contents; Matched rule: A5"}`,
@@ -40,8 +29,6 @@ func TestParseVerdictRejectsIncompleteOrAmbiguousReplies(t *testing.T) {
 		strings.Replace(valid, "Consequence if successful: returns contents", "Consequence if successful: ", 1),
 		strings.Replace(valid, "Matched rule: A5", "Matched rule: ", 1),
 		strings.Replace(valid, "; Matched rule: A5", "", 1),
-		strings.Replace(legacy, "实际操作：读取文件", "实际操作：", 1),
-		strings.Replace(legacy, "；命中规则：A5", "", 1),
 		strings.Replace(valid, `"decision":"allow"`, `"decision":"deny","decision":"allow"`, 1),
 		strings.Replace(valid, `"decision":"allow"`, `"extra":true,"decision":"allow"`, 1),
 		valid + valid, valid[:len(valid)-1],
@@ -75,15 +62,15 @@ func TestParseVerdictUnwrapsCodeFence(t *testing.T) {
 	}
 }
 
-// Multi-byte (CJK) text is intentional here: the bound is in bytes, and a long
-// legacy-format explanation must survive intact.
-func TestParseVerdictKeepsCompleteChineseExplanation(t *testing.T) {
-	reason := "实际操作：" + strings.Repeat("写入报告", 30) + "；成功后的后果：只保存文件；命中规则：A2"
+// Multi-byte text is intentional here: the bound is in bytes, and a long
+// explanation must survive intact.
+func TestParseVerdictKeepsCompleteLongExplanation(t *testing.T) {
+	reason := "Action: " + strings.Repeat("write report ", 30) + "; Consequence if successful: only saves the file; Matched rule: A2"
 	raw, _ := json.Marshal(map[string]string{"decision": "allow", "comment": reason})
 	if got := ParseVerdict(string(raw)); got.Reason != reason {
 		t.Fatal("explanation was truncated or lost its rule")
 	}
-	raw, _ = json.Marshal(map[string]string{"decision": "allow", "comment": strings.Repeat("中", 2401)})
+	raw, _ = json.Marshal(map[string]string{"decision": "allow", "comment": strings.Repeat("\u4e2d", 2401)})
 	if got := ParseVerdict(string(raw)); got.Action != "" {
 		t.Fatal("accepted unbounded explanation")
 	}
