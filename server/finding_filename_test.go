@@ -14,8 +14,8 @@ import (
 
 func TestFindingsZIPKeepsLongChineseNamesValidAndUnique(t *testing.T) {
 	findings := []*db.DBFinding{
-		{ID: 1, Name: strings.Repeat("登录付款流程", 30), Severity: "high"},
-		{ID: 2, Name: strings.Repeat("登录付款流程", 30), Severity: "high"},
+		{ID: 1, Name: strings.Repeat("\u767b\u5f55\u4ed8\u6b3e\u6d41\u7a0b", 30), Severity: "high"},
+		{ID: 2, Name: strings.Repeat("\u767b\u5f55\u4ed8\u6b3e\u6d41\u7a0b", 30), Severity: "high"},
 	}
 	var output bytes.Buffer
 	if err := writeFindingsEvidenceZip(&output, findings, t.TempDir(), time.Now()); err != nil {
