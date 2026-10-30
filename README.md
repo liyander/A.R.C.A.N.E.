@@ -61,6 +61,12 @@ This repository is the **source-only backup of the last version** of the open-so
 
 ---
 
+## SAST / DAST correlation
+
+Import static-analysis (SARIF) results and link each code flaw to the runtime finding that proves it is exploitable. Matches are scored by vulnerability class, route and parameter, with the reasons recorded, and can be confirmed, rejected or added by hand. See [docs/sast-dast-correlation.md](docs/sast-dast-correlation.md).
+
+---
+
 ## Asset sync (ScopeSentry)
 
 Assets can be synced directly from [ScopeSentry](https://github.com/Autumn-27/ScopeSentry), saving duplicate collection:

@@ -4,6 +4,12 @@ Notable changes to this project are recorded in this file. The format follows [K
 
 ## [Unreleased]
 
+### SAST / DAST correlation
+
+#### New features
+
+- **Static-analysis results can be imported and linked to runtime findings**: SARIF 2.1.0 results are stored with CWE, severity, file and line, optional route/parameter hints and the source → sink trace, and linked to the runtime findings that prove the flaw exploitable. Auto-correlation scores class, route and parameter matches with recorded reasons; links can also be created, confirmed, rejected and removed by hand. Confirming a link marks the static finding as confirmed. New tables `sast_findings` and `finding_correlations` are created automatically; see `docs/sast-dast-correlation.md`.
+
 ## [0.3.19] - 2026-10-17
 
 ### Authentication
