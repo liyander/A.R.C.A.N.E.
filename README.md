@@ -322,24 +322,24 @@ flowchart TB
     UI["Dashboard · Tasks · Assets · Coverage graph · Traffic · Workspace · System settings"]
   end
   subgraph SRV["server (Go net/http)"]
-    API["REST /api/*　JWT auth　SSE"]
+    API["REST /api/* JWT auth SSE"]
     ENG["engine scheduling loop"]
-    MGR["Manager　task/engine/store lifecycle"]
+    MGR["Manager task/engine/store lifecycle"]
   end
   subgraph AG["agent (norma SDK)"]
-    GO["goals　goal decomposition + scope extraction"]
-    PL["planner　(the only intent generator)"]
-    WK["worker　executors ×N"]
-    MA["mainagent　human in the loop"]
+    GO["goals goal decomposition + scope extraction"]
+    PL["planner (the only intent generator)"]
+    WK["worker executors ×N"]
+    MA["mainagent human in the loop"]
   end
   subgraph DB["PostgreSQL"]
-    AGRAPH["Asset graph　assets / companies / task_scope"]
-    EGRAPH["Exploration graph　exploration_nodes / anchors / activity"]
+    AGRAPH["Asset graph assets / companies / task_scope"]
+    EGRAPH["Exploration graph exploration_nodes / anchors / activity"]
   end
   subgraph SUB["Supporting subsystems"]
-    PROXY["Traffic recording proxy　MITM + CA tracing"]
-    GUARD["guard / intercept　tool approval gate"]
-    ENR["enrich　async DNS / HTTP enrichment"]
+    PROXY["Traffic recording proxy MITM + CA tracing"]
+    GUARD["guard / intercept tool approval gate"]
+    ENR["enrich async DNS / HTTP enrichment"]
     EXT["MCP · skills · memory · report"]
   end
 
@@ -466,15 +466,15 @@ A real attack chain is often a **multi-step sequence with dependencies** (for ex
 flowchart TB
   subgraph TODO["Shared todolist (kept per task · persists across wake-ups)"]
     direction LR
-    T1["1 injection point　[done]"]
-    T2["2 get credentials　[in progress]"]
-    T3["3 lateral movement　[waiting on prerequisite]"]
-    T4["4 privilege escalation　[waiting on prerequisite]"]
+    T1["1 injection point [done]"]
+    T2["2 get credentials [in progress]"]
+    T3["3 lateral movement [waiting on prerequisite]"]
+    T4["4 privilege escalation [waiting on prerequisite]"]
     T1 -.prerequisite met.-> T2 -.-> T3 -.-> T4
   end
-  R1["Round 1 wake-up　dispatch intent ①"] --> T1
-  R2["Round 2 (① produced a fact)　dispatch intent ②"] --> T2
-  R3["Round 3 (② produced a fact)　dispatch intent ③"] --> T3
+  R1["Round 1 wake-up dispatch intent ①"] --> T1
+  R2["Round 2 (① produced a fact) dispatch intent ②"] --> T2
+  R3["Round 3 (② produced a fact) dispatch intent ③"] --> T3
 ```
 
 So in an environment of "event-driven + stateless sessions", the attack chain still **advances steadily, without repetition and without being out of order** — this is the key to ARTEX being able to complete multi-step exploitation chains on its own.

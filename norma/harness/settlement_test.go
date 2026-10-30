@@ -18,7 +18,7 @@ func TestSettlementOnBudgetHit(t *testing.T) {
 	var toolsSeen [][]string
 	turns := [][]llm.StreamEvent{
 		toolTurn("a", "Bash", `{"command":"echo 1"}`), // turn 1 → hits MaxTurns=1
-		textTurn("facts written back and summarized"),                          // settlement turn → natural stop
+		textTurn("facts written back and summarized"), // settlement turn → natural stop
 	}
 	call := func(_ context.Context, req llm.CompletionRequest) iter.Seq2[llm.StreamEvent, error] {
 		names := make([]string, 0, len(req.Tools))

@@ -37,8 +37,8 @@ func drainWithCtx(t *testing.T, ctx context.Context, in QueryInput, deps QueryDe
 // turn-boundary-only budget check could never settle.
 func TestSettlementOnToolOverrunsBudget(t *testing.T) {
 	m := &scriptedModel{turns: [][]llm.StreamEvent{
-		toolTurn("s1", "sleep", `{"seconds":3600}`), // hangs far past MaxDuration
-		textTurn("facts written back and summarized"),                          // settlement turn → natural stop
+		toolTurn("s1", "sleep", `{"seconds":3600}`),   // hangs far past MaxDuration
+		textTurn("facts written back and summarized"), // settlement turn → natural stop
 	}}
 	in := QueryInput{
 		Messages:       []llm.Message{llm.UserText("go")},
