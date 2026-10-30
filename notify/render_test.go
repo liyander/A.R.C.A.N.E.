@@ -14,7 +14,7 @@ func TestTruncateBytesKeepsValidUTF8(t *testing.T) {
 		"\u4e2d\u6587\u6d4b\u8bd5\u5185\u5bb9",
 		"\u6df7\u5408 mixed \u5185\u5bb9 content",
 		"a\u4e2db\u6587c\u6d4bd\u8bd5e",
-		"🔴🟠🟡🔵", // 4 字节 emoji，切错更明显
+		"🔴🟠🟡🔵", // 4-byte emoji; a wrong cut is more obvious
 		strings.Repeat("\u6f0f\u6d1e", 100),
 	}
 	for _, in := range inputs {

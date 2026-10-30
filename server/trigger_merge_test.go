@@ -90,7 +90,7 @@ func TestTaskContextHeaderEmptyForIntervalFire(t *testing.T) {
 }
 
 func TestTaskContextHeaderTruncatesLongGoal(t *testing.T) {
-	huge := strings.Repeat("很", 5000)
+	huge := strings.Repeat("\u5f88", 5000)
 	h := taskContextHeader(72, "d", huge)
 	if len([]rune(h)) > 800 { // 200 desc + 500 goal + truncation marker/decoration, far less than 5000
 		t.Fatalf("header should be bounded even for a huge goal, got %d runes", len([]rune(h)))
