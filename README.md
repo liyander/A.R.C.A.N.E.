@@ -125,6 +125,8 @@ Legacy SSE services usually establish the event stream with `GET /sse`, then rec
 
 ### Option 3: download the pre-built binary (Releases)
 
+**Windows, one file:** put `run-arcane-windows.bat` in the project folder (or next to a prebuilt `artex.exe`) and double-click it. It builds the app if needed (requires Go and Node.js), downloads a portable PostgreSQL into `.arcane\`, starts everything and opens <http://127.0.0.1:8787>. Set `ARTEX_PG_DSN` first to use your own PostgreSQL instead.
+
 Download the zip for your platform from this repository's [Releases](https://github.com/mhtsec/ARTEX/releases); after extracting you get `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`:
 
 ```bash
