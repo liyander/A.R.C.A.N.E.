@@ -6,70 +6,110 @@
 
 **Automatic Reconnaissance & Critical Attack Network Engine**
 
-An autonomous penetration-testing agent for enterprise attack surfaces (Go backend + Next.js frontend)
-
-> Formerly ARTEX. Environment variables (`ARTEX_*`), the binary name, the Go module path and the sign-in username keep the `ARTEX` name for compatibility.
-
-🌐 **Online demo (mock data)**: <https://artex-demo.mhtsec.com>
+An autonomous, LLM-driven penetration-testing platform for enterprise attack surfaces.
+Go backend · PostgreSQL · Next.js console
 
 </div>
 
 ---
 
-## Background
+## Contents
 
-**Artex Pro (enterprise edition) / ARTEX (open-source edition)** is an autonomous penetration-testing agent for enterprise attack surfaces, and a personal project of the product owner of ThreatBook RedAgents.
+- [What it does](#what-it-does)
+- [What's new](#whats-new)
+- [Screenshots](#screenshots)
+- [Quick start on Windows (one file)](#quick-start-on-windows-one-file)
+- [SAST / DAST correlation](#sast--dast-correlation)
+- [Installation](#installation) · [Updating](#updating) · [Configuration](#configuration)
+- [Development](#development) · [System architecture](#system-architecture)
+- [License and disclaimer](#license-and-disclaimer)
 
-- **Artex Pro (enterprise edition)** focuses on stronger security controls: it builds the autonomous agent as a complete red-team system with an engineering mindset, so it can not only break through and find vulnerabilities autonomously, but also be **controllable end to end, stable in operation, and traceable in its results**.
-- **ARTEX (open-source edition)** was previously run as an open-source project. On **3 September 2026** it won **first place** in Baidu Security's "Agent+" offense-and-defense capability challenge; it was later maliciously abused by attackers and led to several large-scale financial-sector security incidents abroad, and on **8 October 2026** it was announced to have **officially turned closed-source**.
+---
 
-### About this repository
+## What it does
 
-This repository is the **source-only backup of the last version** of the open-source ARTEX before it became closed-source. It is maintained going forward by **Mianhuatang** ([@mhtsec](https://github.com/mhtsec), WeChat official account **Mianhuatang fans**), and contributions are welcome:
+A.R.C.A.N.E. runs teams of LLM agents against an authorised scope and keeps everything they learn in a graph:
 
-- 🐛 Bug reports / feature suggestions: [open an issue](https://github.com/mhtsec/ARTEX/issues)
-- 🛠 Code contributions: [Pull Requests](https://github.com/mhtsec/ARTEX/pulls) are welcome
-- 💬 Community chat: see [Community](#community) at the end
+- **Autonomous exploration**: a planner breaks a goal into intents, workers explore them in parallel, and a shared todolist keeps the attack chain stable across rounds.
+- **Dual graph**: an exploration graph (what was tried and why) and an asset graph (domains, hosts, ports, sites, endpoints) shared across tasks.
+- **Findings with evidence**: each finding carries the recorded traffic, tool output and session that proved it, plus manual or agent-driven **retests**.
+- **SAST / DAST correlation**: import SARIF from any static analyser and link code flaws to the runtime findings that prove them exploitable.
+- **Human in the loop**: chat with any agent, ask side questions, approve or block risky actions with intercept rules and asset blocking.
+- **Traffic recording**: a built-in proxy (`:8788`) captures every request the agents make.
+- **Operations**: per-model token accounting, multiple LLM providers with failover, MCP servers, skills, notifications, one-click updates.
 
-> The original Docker image source `autumn27/artex` is no longer available. The image is now self-maintained by this repository as `mianhuatang11/artex` (Docker Hub); if pulling fails, you can run `docker compose build` to build locally from pure source, with no external pre-built dependencies.
->
-> Thanks to the original author for the open-source contribution: the original author's WeChat official account is **SecSentry**, and the original project is [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX).
+> Use it only against systems you are authorised to test. See [License and disclaimer](#license-and-disclaimer).
+
+---
+
+## What's new
+
+- **New name and identity.** The project is now **A.R.C.A.N.E.**, with a new logo and favicon.
+- **Redesigned console.** IBM Plex type, a paper/ink light theme and a graphite dark theme (dark by default), one teal signal colour kept separate from severity colours, hairline borders instead of shadows, a flat sidebar and new sign-in and setup pages.
+- **SAST / DAST correlation engine** with a **Code Security** page, route extraction from source, one-click verification tasks and SARIF export.
+- **One-file Windows launcher**: `run-arcane-windows.bat` builds, provisions PostgreSQL and starts everything.
+- **English throughout**: the interface, prompts, docs and comments are in English.
+
+**Compatibility:** environment variables (`ARTEX_*`), the `artex` binary, the Go module path, the Docker image and the sign-in username `ARTEX` keep their old names, so existing deployments, scripts and data keep working.
+
+See [CHANGELOG.md](CHANGELOG.md) for details.
 
 ---
 
 ## Screenshots
 
-> For the full interaction see the [online demo](https://artex-demo.mhtsec.com).
-
-| Dashboard (overview / token usage / activity stream) | Task list |
+| Dashboard | Tasks |
 | :---: | :---: |
 | ![Dashboard](screenshots/dashboard.png) | ![Tasks](screenshots/tasks.png) |
 
-| Task · execution (sessions / tool calls) | Exploration chain |
+| Task detail (sessions, exploration graph, findings, report) | Code Security (SAST / DAST) |
 | :---: | :---: |
-| ![Execution](screenshots/sessions.png) | ![Exploration chain](screenshots/graph.png) |
+| ![Task detail](screenshots/task-detail.png) | ![Code Security](screenshots/sast.png) |
 
 | Findings | Assets |
 | :---: | :---: |
 | ![Findings](screenshots/findings.png) | ![Assets](screenshots/assets.png) |
 
-| Traffic recording | Human-in-the-loop chat |
+| Traffic recording | Chat |
 | :---: | :---: |
 | ![Traffic](screenshots/traffic.png) | ![Chat](screenshots/chat.png) |
 
-| Agent management | LLM configuration |
+| Agents | LLM configuration |
 | :---: | :---: |
-| ![Agent](screenshots/agents.png) | ![LLM](screenshots/llm.png) |
+| ![Agents](screenshots/agents.png) | ![LLM](screenshots/llm.png) |
 
-| Intercept approval | Backend logs |
+| Intercept approvals | Backend logs |
 | :---: | :---: |
 | ![Intercept](screenshots/intercept.png) | ![Logs](screenshots/logs.png) |
 
 ---
 
+## Quick start on Windows (one file)
+
+1. Clone or download this repository (or place a prebuilt `artex.exe` next to the launcher).
+2. Double-click **`run-arcane-windows.bat`**.
+
+On first run it:
+
+- builds the web console and `artex.exe` if `artex.exe` is missing (needs [Go](https://go.dev/dl/) and [Node.js](https://nodejs.org/); install with `winget install GoLang.Go` and `winget install OpenJS.NodeJS.LTS`);
+- downloads a portable PostgreSQL 16 into `.arcane\` and creates a private database with a random password (skipped when `ARTEX_PG_DSN` is set, so you can use your own PostgreSQL);
+- starts the console and opens <http://127.0.0.1:8787>.
+
+Closing the window or pressing Ctrl+C stops the app and the bundled database. Extra arguments are passed through, e.g. `run-arcane-windows.bat -addr 127.0.0.1:9000`. On first visit go to `/setup` to set the operator password; the username is always `ARTEX`.
+
+---
+
 ## SAST / DAST correlation
 
-Import static-analysis (SARIF) results and link each code flaw to the runtime finding that proves it is exploitable. Matches are scored by vulnerability class, route and parameter, with the reasons recorded, and can be confirmed, rejected or added by hand. See [docs/sast-dast-correlation.md](docs/sast-dast-correlation.md).
+Bring static-analysis results into the same place as runtime findings:
+
+1. **Import** SARIF 2.1.0 from Semgrep, CodeQL, SonarQube, Bandit or any other tool (Code Security → *Import SARIF*). CWE, severity, file, line and the source → sink trace are stored.
+2. **Extract routes** from source (JavaScript/TypeScript, Python, Java/Kotlin, PHP, Go, Ruby, C#) so static findings know which endpoint and parameter they affect.
+3. **Correlate**: each static finding is scored against runtime findings by vulnerability class, route and parameter, with the reasons recorded. Confirm, reject or add links by hand; a confirmed link marks the code flaw as *exploit confirmed*.
+4. **Verify**: send an unproven static finding to the agents as an exploration intent, one at a time or all at once.
+5. **Export** SARIF with the correlation status attached, ready for GitHub code scanning or CI gates.
+
+Full API and scoring details: [docs/sast-dast-correlation.md](docs/sast-dast-correlation.md).
 
 ---
 
@@ -79,18 +119,18 @@ Assets can be synced directly from [ScopeSentry](https://github.com/Autumn-27/Sc
 
 - On the "**Asset sync**" page, fill in the ScopeSentry address and API key to connect the data source;
 - Choose the targets and asset types to sync by **project** or **task** (domain / subdomain / IP / port / site / endpoint…);
-- Import in one click and merge by company asset scope, going straight into ARTEX's asset graph for the agents to explore.
+- Import in one click and merge by company asset scope, going straight into the asset graph for the agents to explore.
 
 ---
 
 ## Installation
 
-> Requires a **PostgreSQL** database; exploration requires a configured **LLM** (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, which can also be set in the UI).
+> On Windows, the [one-file launcher](#quick-start-on-windows-one-file) is the easiest route. Otherwise A.R.C.A.N.E. requires a **PostgreSQL** database; exploration requires a configured **LLM** (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, which can also be set in the UI).
 
 ### Option 1: one-click install script (recommended)
 
 ```bash
-git clone https://github.com/mhtsec/ARTEX.git
+git clone https://github.com/liyander/ARTEX.git
 cd ARTEX
 ./install.sh
 ```
@@ -105,7 +145,7 @@ When it is installed, open **<http://localhost:8787>** (on first visit go to `/s
 ### Option 2: Docker Compose (manual)
 
 ```bash
-git clone https://github.com/mhtsec/ARTEX.git
+git clone https://github.com/liyander/ARTEX.git
 cd ARTEX
 cp .env.example .env          # fill in POSTGRES_PASSWORD, optionally ANTHROPIC_API_KEY
 docker compose up -d          # pulls the mianhuatang11/artex image + postgres
@@ -124,8 +164,6 @@ Legacy SSE services usually establish the event stream with `GET /sse`, then rec
 `Authorization=Bearer <token>`.
 
 ### Option 3: download the pre-built binary (Releases)
-
-**Windows, one file:** put `run-arcane-windows.bat` in the project folder (or next to a prebuilt `artex.exe`) and double-click it. It builds the app if needed (requires Go and Node.js), downloads a portable PostgreSQL into `.arcane\`, starts everything and opens <http://127.0.0.1:8787>. Set `ARTEX_PG_DSN` first to use your own PostgreSQL instead.
 
 Download the zip for your platform from this repository's [Releases](https://github.com/mhtsec/ARTEX/releases); after extracting you get `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`:
 
@@ -315,6 +353,8 @@ In this version the history is viewed through the finding details and sessions; 
 - Backend: `go run ./cmd/artex` (without `-tags embedui` the frontend is not embedded)
 - Frontend: `cd web && npm run dev` (`/api` is reverse-proxied to the backend, with hot reload)
 - Tests: `go test ./...`
+- Web checks: `cd web && npx tsc --noEmit && npx biome check src`
+- Design system: tokens (colours, radii, shadows, fonts) live in `web/src/app/globals.css`; the logo is `web/src/components/arcane-logo.tsx` (`web/public/logo.svg` for static use). Keep teal for interactive state only and use the severity colours for findings.
 - Mock preview (no backend): `cd web && NEXT_PUBLIC_MOCK=1 npm run dev`
 - Redeploying the online demo (Cloudflare Pages, static export + mock data):
   ```bash
@@ -326,7 +366,7 @@ In this version the history is viewed through the finding details and sessions; 
 
 ## System architecture
 
-ARTEX is an **LLM multi-agent driven autonomous penetration system**: a Go monolithic backend (with the Next.js frontend embedded) + PostgreSQL, with agent capabilities provided by the [`norma`](https://github.com/Autumn-27/norma) SDK (`agentcore` / `tool` / `permission` / `harness` / `memory` / `transcript`). Its core is the **dual-graph architecture**, plus two autonomy mechanisms around it: **process-level information exchange between workers** and **a multi-round shared planner todolist that keeps the attack chain stable**.
+A.R.C.A.N.E. is an **LLM multi-agent driven autonomous penetration system**: a Go monolithic backend (with the Next.js frontend embedded) + PostgreSQL, with agent capabilities provided by the [`norma`](https://github.com/Autumn-27/norma) SDK (`agentcore` / `tool` / `permission` / `harness` / `memory` / `transcript`). Its core is the **dual-graph architecture**, plus two autonomy mechanisms around it: **process-level information exchange between workers** and **a multi-round shared planner todolist that keeps the attack chain stable**.
 
 ### Overall layering
 
@@ -491,25 +531,21 @@ flowchart TB
   R3["Round 3 (② produced a fact) dispatch intent ③"] --> T3
 ```
 
-So in an environment of "event-driven + stateless sessions", the attack chain still **advances steadily, without repetition and without being out of order** — this is the key to ARTEX being able to complete multi-step exploitation chains on its own.
+So in an environment of "event-driven + stateless sessions", the attack chain still **advances steadily, without repetition and without being out of order** — this is the key to A.R.C.A.N.E. being able to complete multi-step exploitation chains on its own.
 
 ---
 
-## Community
+## Contributing
 
-This repository is maintained going forward by **Mianhuatang**, and you are welcome to exchange ideas and contribute in the following ways:
-
-- 🐛 **Bug reports / feature suggestions**: [open an issue](https://github.com/mhtsec/ARTEX/issues)
-- 🛠 **Code contributions**: [Pull Requests](https://github.com/mhtsec/ARTEX/pulls) are welcome
-- 💬 **Community chat**: scan the code to follow the WeChat official account **Mianhuatang fans**, tap **"Find Mianhuatang"** in the **menu bar** to add as a friend, and after adding send **"ARTEX"** to be invited to the group
-
-<div align="center">
-
-<img src="screenshots/wx_mhtsec.png" alt="WeChat official account Mianhuatang fans" width="560" />
-
-</div>
+- Bug reports and feature suggestions: open an issue on this repository.
+- Code contributions: pull requests are welcome. Run `go test ./...`, and in `web/` run `npx tsc --noEmit` and `npx biome check src` before submitting.
 
 ---
+
+## Credits
+
+A.R.C.A.N.E. is based on ARTEX by [Autumn-27](https://github.com/Autumn-27/ARTEX), later maintained by [@mhtsec](https://github.com/mhtsec/ARTEX), and is distributed under the same AGPL-3.0 license. Agent capabilities come from the [`norma`](https://github.com/Autumn-27/norma) SDK.
+
 ## References
 
 https://github.com/oritera/Cairn
@@ -525,7 +561,7 @@ This means anyone may freely use, modify and distribute this project, but **deri
 
 > ⚠️ **Important notice**: the open-source license itself does not restrict what the software is used for. The "Usage restrictions" and "Disclaimer" below are additional agreements and solemn statements from the author to users, and must be followed.
 
-**ARTEX is for personal study, code research and local technical verification only, and must not be used to launch actual tests against any online system or website.**
+**A.R.C.A.N.E. is for personal study, code research and local technical verification only, and must not be used to launch actual tests against any online system or website.**
 
 ### Permitted use
 
