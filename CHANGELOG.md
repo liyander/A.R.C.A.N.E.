@@ -4,6 +4,11 @@ Notable changes to this project are recorded in this file. The format follows [K
 
 ## [Unreleased]
 
+### Rebrand and interface redesign
+
+- **The product is now A.R.C.A.N.E.** (Automatic Reconnaissance & Critical Attack Network Engine), with a new logo and favicon. Environment variables, the binary name, the module path and the sign-in username are unchanged so existing deployments keep working.
+- **New web interface**: a field-operations look with IBM Plex type, a paper/ink light theme and a graphite dark theme, one teal signal colour kept apart from severity colours, hairline borders instead of shadows, near-square corners, a flat sidebar with an accent-bar active state, and redesigned sign-in and setup pages. The theme-preset picker was removed in favour of the single theme.
+
 ### SAST / DAST correlation
 
 #### New features

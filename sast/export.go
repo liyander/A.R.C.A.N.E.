@@ -99,7 +99,7 @@ func BuildSARIF(items []ExportItem) ([]byte, error) {
 		"$schema": "https://json.schemastore.org/sarif-2.1.0.json",
 		"version": "2.1.0",
 		"runs": []obj{{
-			"tool":    obj{"driver": obj{"name": "ARTEX", "rules": rules}},
+			"tool":    obj{"driver": obj{"name": "A.R.C.A.N.E.", "rules": rules}},
 			"results": results,
 		}},
 	}

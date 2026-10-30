@@ -77,7 +77,7 @@ export const RETRY_LAYERS = {
   },
   stream: {
     title: "Same-provider safe-window retry",
-    where: "ARTEX · before any output is delivered",
+    where: "A.R.C.A.N.E. · before any output is delivered",
     trigger:
       "Failures after the stream is established (200 received): mid-stream disconnects, provider overloaded, in-stream 429 / 5xx error events, with no tokens yet delivered to the caller.",
     skips:
@@ -90,7 +90,7 @@ export const RETRY_LAYERS = {
   },
   breaker: {
     title: "Rotation circuit breaker",
-    where: "ARTEX · process-wide, one global setting",
+    where: "A.R.C.A.N.E. · process-wide, one global setting",
     trigger:
       "Trips when consecutive transient failures (429, 5xx, network errors) reach the threshold. Deterministic failures such as insufficient balance (402), invalid key (401 / 403), or model not found (404) ignore the threshold and trip on the first occurrence.",
     skips: "A single success resets the count, so an occasionally flaky configuration doesn't slowly accumulate its way to tripping.",
@@ -102,7 +102,7 @@ export const RETRY_LAYERS = {
   },
   intent: {
     title: "Intent rerun",
-    where: "ARTEX · process-wide, one global setting",
+    where: "A.R.C.A.N.E. · process-wide, one global setting",
     trigger:
       "None of the earlier layers caught it: the worker ended with model_error, either because the inner retries were exhausted or the stream dropped after output delivery began (replay is unsafe then, so the whole intent must start over).",
     skips: "Quota exhaustion is already handled by rotating configurations and is not rerun here; it yields immediately when the task is paused / stopped / wrapping up, without spending backoff time.",
