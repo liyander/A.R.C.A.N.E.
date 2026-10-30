@@ -505,11 +505,11 @@ func (i *Interceptor) Judge(ctx context.Context, tool string, arguments json.Raw
 }
 
 // modelReasonPrefix marks a persisted reason as a model verdict; db/ reads it
-// to classify the decision source. Older rows carry the legacy "[模型]" prefix.
+// to classify the decision source. Older rows carry a legacy Chinese-language prefix.
 const modelReasonPrefix = "[Model]"
 
 func hasModelReasonPrefix(s string) bool {
-	return strings.HasPrefix(s, modelReasonPrefix) || strings.HasPrefix(s, "[模型]")
+	return strings.HasPrefix(s, modelReasonPrefix) || strings.HasPrefix(s, "[\u6a21\u578b]")
 }
 
 func judgeActionLabel(action string) string {

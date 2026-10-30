@@ -38,7 +38,7 @@ func TestInterceptFilterHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := d.CreateDecidedIntercept(0, 0, scope+"-other", "test", "Bash", []byte(`{}`), "denied", "[模型] legacy fixture"); err != nil {
+	if _, err := d.CreateDecidedIntercept(0, 0, scope+"-other", "test", "Bash", []byte(`{}`), "denied", "[\u6a21\u578b] legacy fixture"); err != nil {
 		t.Fatal(err)
 	}
 	do := func(path string, auth bool) *httptest.ResponseRecorder {

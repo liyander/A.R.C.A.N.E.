@@ -389,7 +389,7 @@ func TestFindingTrafficFailedReportDoesNotTrigger(t *testing.T) {
 func TestFindingTrafficUTF8SegmentsAndInheritedWrites(t *testing.T) {
 	s, f, req := trafficEvidenceServer(t)
 	ctx := context.Background()
-	text := strings.Repeat("中文证据🙂", 2000)
+	text := strings.Repeat("\u4e2d\u6587\u8bc1\u636e🙂", 2000)
 	seedServerEvidenceFlow(t, s, "unicode", []byte(text))
 	list, err := s.evidenceStore().Bind(ctx, f.FindingID, []db.TrafficRef{{TrafficID: "unicode"}})
 	if err != nil {

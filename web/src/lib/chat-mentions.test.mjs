@@ -31,7 +31,7 @@ test("tokens roundtrip labels and removing one reference preserves its neighbors
 });
 
 test("legacy Chinese tokens from older history still parse", () => {
-  const selected = selectedMentions("@[漏洞#5 old] @[子域名#6]");
+  const selected = selectedMentions("@[\u6f0f\u6d1e#5 old] @[\u5b50\u57df\u540d#6]");
   assert.equal(selected.length, 2);
   assert.equal(selected[0].label, "Finding #5 · old");
   assert.equal(selected[1].label, "Subdomain #6");

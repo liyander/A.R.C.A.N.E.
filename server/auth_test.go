@@ -72,8 +72,8 @@ func TestValidatePassword(t *testing.T) {
 		{"empty", "", true},
 		{"seven chars", "1234567", true},
 		{"eight chars", "12345678", false},
-		{"eight CJK chars counted by characters, not bytes", "密码密码密码密码", false},
-		{"three CJK chars are 9 bytes but only 3 characters", "密码强", true},
+		{"eight CJK chars counted by characters, not bytes", "\u5bc6\u7801\u5bc6\u7801\u5bc6\u7801\u5bc6\u7801", false},
+		{"three CJK chars are 9 bytes but only 3 characters", "\u5bc6\u7801\u5f3a", true},
 		{"72 bytes", strings.Repeat("a", 72), false},
 		{"73 bytes exceeds bcrypt limit", strings.Repeat("a", 73), true},
 	} {

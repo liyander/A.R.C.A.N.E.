@@ -2013,7 +2013,7 @@ func (t *Traffic) Tools() []actool.CoreTool {
 			"properties": map[string]any{
 				"host":          map[string]any{"type": "string", "description": "Filter by host (required; e.g. '107.172.96.177', '107.172.96.177:8082', or 'http://107.172.96.177:8082/path')"},
 				"contains":      map[string]any{"type": "string", "description": "URL substring filter (optional, e.g. 'api' / 'login')"},
-				"body_contains": map[string]any{"type": "string", "description": "Full-text body search (optional, at least 3 characters), matching request/response headers and bodies, e.g. 'password' / 'root:x:0' / '内网测试' (Chinese terms are supported)"},
+				"body_contains": map[string]any{"type": "string", "description": "Full-text body search (optional, at least 3 characters), matching request/response headers and bodies, e.g. 'password' / 'root:x:0' / 'internal-test' (non-ASCII terms are supported)"},
 				"limit":         map[string]any{"type": "integer", "description": "Results per page, default 3, max 10"},
 				"page":          map[string]any{"type": "integer", "description": "Page number, starting at 0, default 0 (paginated by ts descending)"},
 			},

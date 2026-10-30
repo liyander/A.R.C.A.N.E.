@@ -604,7 +604,7 @@ func (d *DB) seedDefaultInterceptRulesV3() error {
 	}
 	const name = "[Built-in] Delete-style API paths"
 	// legacyName is the Chinese name older versions seeded; checked so the rule isn't duplicated.
-	const legacyName = "[内置] 删除类接口路径"
+	const legacyName = "[\u5185\u7f6e] \u5220\u9664\u7c7b\u63a5\u53e3\u8def\u5f84"
 	if _, err := d.Exec(`
 INSERT INTO intercept_rules(name, enabled, priority, match_target, match_type, pattern, action, message, timeout_enabled, timeout_seconds, timeout_action)
 SELECT $1, true, 80, 'tool_input', 'regex', $2, 'deny', $3, false, 60, 'deny'

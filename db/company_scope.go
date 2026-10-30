@@ -152,12 +152,12 @@ func ParseAutoScopeLine(line string) (ParsedScope, error) {
 	if looksLikeDomain {
 		return ParseScopeLine(raw)
 	}
-	// ICP filing numbers never contain dots (e.g. 京ICP备12345678号-1). Text with dots most likely mixes in a domain or version number;
+	// ICP filing numbers never contain dots (e.g. ICP filing no. 12345678-1 (Chinese-format)). Text with dots most likely mixes in a domain or version number;
 	// storing it as ICP would only yield a dead rule that never matches any asset -- ICP ownership uses exact
 	// equality (see the kind='icp' ownership query in companies.go), so such text is classified as a keyword.
 	lower := strings.ToLower(raw)
-	if !strings.ContainsAny(raw, ".．。") &&
-		(strings.Contains(lower, "icp") || strings.Contains(raw, "备案")) { // "备案" = ICP filing
+	if !strings.ContainsAny(raw, ".\uff0e\u3002") &&
+		(strings.Contains(lower, "icp") || strings.Contains(raw, "\u5907\u6848")) { // "\u5907\u6848" = ICP filing
 		return ParseScopeInput(ScopeInput{Kind: "icp", Value: raw})
 	}
 	return ParseScopeInput(ScopeInput{Kind: "keyword", Value: raw})

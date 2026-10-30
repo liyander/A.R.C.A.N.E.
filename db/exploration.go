@@ -1294,7 +1294,7 @@ func (d *DB) LastActivityAll() (map[int64]int64, error) {
 type GoalCounts struct{ Total, Met int }
 
 // FindingSeverityCounts breaks a task's findings down by severity for the task
-// list (records with an empty or non-allowlisted severity count toward no bucket)。
+// list (records with an empty or non-allowlisted severity count toward no bucket).
 type FindingSeverityCounts struct{ Critical, High, Medium, Low int }
 
 // TaskListMetrics contains the aggregates rendered in task lists.

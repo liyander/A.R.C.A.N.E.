@@ -131,7 +131,7 @@ func assetLine(assets []string, limit int) string {
 		return ""
 	}
 	if limit <= 0 || len(assets) <= limit {
-		return strings.Join(assets, "、")
+		return strings.Join(assets, ", ")
 	}
 	return strings.Join(assets[:limit], ", ") + " and more (" + itoa(len(assets)) + " total)"
 }

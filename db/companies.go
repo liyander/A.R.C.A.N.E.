@@ -633,7 +633,7 @@ LIMIT $1`, malformedIPAssetsSampled)
 	}
 	warning := fmt.Sprintf(
 		"%d assets have an ip field that is not a valid IP; skipped IP/CIDR scope matching (these assets will not be assigned to a company by network rules): %s",
-		total, strings.Join(samples, "、"),
+		total, strings.Join(samples, ", "),
 	)
 	if total > len(samples) {
 		warning += fmt.Sprintf(" (%d total)", total)

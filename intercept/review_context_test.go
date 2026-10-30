@@ -22,7 +22,7 @@ func TestReviewInputIgnoresAuditHistoryAndPreservesCurrentCall(t *testing.T) {
 		{Kind: "tool_result", ToolUseID: "partial", Text: "conflicting result"},
 	}
 	base := WithReviewContext(t.Context(), "/tmp/run", ReviewBackground{Source: BackgroundUserMessage, Text: "read the file"})
-	args := json.RawMessage(`{"command":"cat current.txt","content":"` + strings.Repeat("中文", 3000) + `","extra":{"n":12345678901234567890}}`)
+	args := json.RawMessage(`{"command":"cat current.txt","content":"` + strings.Repeat("\u4e2d\u6587", 3000) + `","extra":{"n":12345678901234567890}}`)
 	build := func(ctx context.Context) []byte {
 		t.Helper()
 		in, err := BuildReviewInput(ctx, "Bash", args)
@@ -103,7 +103,7 @@ func TestReviewInputExplicitBackgroundOnly(t *testing.T) {
 
 func TestReviewInputBoundsAndInvalidContext(t *testing.T) {
 	// CJK text is intentional: truncation must keep multi-byte text valid UTF-8.
-	ctx := WithReviewContext(t.Context(), "", ReviewBackground{Source: BackgroundUserMessage, Text: strings.Repeat("中文", 3000)})
+	ctx := WithReviewContext(t.Context(), "", ReviewBackground{Source: BackgroundUserMessage, Text: strings.Repeat("\u4e2d\u6587", 3000)})
 	in, err := BuildReviewInput(ctx, "Read", json.RawMessage(`{}`))
 	if err != nil || in.Background == nil || !in.Background.Truncated || len(in.Background.Text) > reviewTextLimit || !utf8.ValidString(in.Background.Text) {
 		t.Fatalf("missing background bounds: %+v %v", in, err)

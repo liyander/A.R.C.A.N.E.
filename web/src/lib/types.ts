@@ -1316,7 +1316,7 @@ export interface InterceptPending {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   tool_input: Record<string, any>;
   status: "pending" | "allowed" | "denied" | "timeout";
-  reason: string; // rule message or model verdict reason (model verdicts are prefixed with [Model]; legacy rows use [模型])
+  reason: string; // rule message or model verdict reason (model verdicts are prefixed with [Model]; legacy rows use the Chinese "model" tag in brackets)
   decided_at?: string;
   created_at: string;
 }

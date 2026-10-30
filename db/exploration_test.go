@@ -248,7 +248,7 @@ func TestIntentPauseResumeAndCancelCleanup(t *testing.T) {
 }
 
 // TestNodesPageQueryMatchesID verifies the broadcast board search filters on node id (both
-// the bare number and the「#id」form the UI shows) in addition to payload/origin.
+// the bare number and the "#id" form the UI shows) in addition to payload/origin.
 func TestNodesPageQueryMatchesID(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {

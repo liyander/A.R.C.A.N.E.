@@ -14,7 +14,7 @@ import (
 )
 
 // This file is the channel config and event layer for IM notifications. For claiming delivery jobs and state transitions see
-// db/notification_delivery.go。
+// db/notification_delivery.go.
 //
 // Two invariants to preserve when changing this file:
 //

@@ -17,10 +17,10 @@ const maxChatMentions = 10
 
 // The visible token survives drafts, uploads, retries and conversation history.
 // Labels are only for display: the server trusts only the type and numeric ID.
-var chatMentionPattern = regexp.MustCompile(`@\[(Finding|Asset|Company|Endpoint|IP|App|Domain|Subdomain|Service|漏洞|资产|企业|接口|应用|域名|子域名|服务)#([0-9]+)(?: [^\]\r\n]*)?\]`)
+var chatMentionPattern = regexp.MustCompile(`@\[(Finding|Asset|Company|Endpoint|IP|App|Domain|Subdomain|Service|\x{6f0f}\x{6d1e}|\x{8d44}\x{4ea7}|\x{4f01}\x{4e1a}|\x{63a5}\x{53e3}|\x{5e94}\x{7528}|\x{57df}\x{540d}|\x{5b50}\x{57df}\x{540d}|\x{670d}\x{52a1})#([0-9]+)(?: [^\]\r\n]*)?\]`)
 var chatMentionKinds = map[string]string{
 	"Finding": "finding", "Asset": "asset", "Company": "company", "Endpoint": "endpoint", "IP": "ip", "App": "app", "Domain": "root_domain", "Subdomain": "subdomain", "Service": "service",
-	"漏洞": "finding", "资产": "asset", "企业": "company", "接口": "endpoint", "应用": "app", "域名": "root_domain", "子域名": "subdomain", "服务": "service", // legacy Chinese labels in existing drafts/history
+	"\u6f0f\u6d1e": "finding", "\u8d44\u4ea7": "asset", "\u4f01\u4e1a": "company", "\u63a5\u53e3": "endpoint", "\u5e94\u7528": "app", "\u57df\u540d": "root_domain", "\u5b50\u57df\u540d": "subdomain", "\u670d\u52a1": "service", // legacy non-English labels in existing drafts/history
 }
 
 type chatMentionRef struct {

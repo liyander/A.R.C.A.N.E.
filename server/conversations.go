@@ -29,7 +29,7 @@ const (
 // first message. legacyDefaultConversationTitle is the old Chinese default still found in existing rows.
 const (
 	defaultConversationTitle       = "New conversation"
-	legacyDefaultConversationTitle = "新对话"
+	legacyDefaultConversationTitle = "\u65b0\u5bf9\u8bdd"
 )
 
 func decodeConversationRequest(w http.ResponseWriter, r *http.Request, value any) bool {

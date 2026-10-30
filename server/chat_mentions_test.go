@@ -19,7 +19,7 @@ import (
 )
 
 func TestChatMentionParsing(t *testing.T) {
-	refs, err := parseChatMentions("analyze@[Finding#12 same name] and @[接口#34 GET /api] @[漏洞#12 duplicate (legacy label)] user@example.com @Finding")
+	refs, err := parseChatMentions("analyze@[Finding#12 same name] and @[\u63a5\u53e3#34 GET /api] @[\u6f0f\u6d1e#12 duplicate (legacy label)] user@example.com @Finding")
 	if err != nil || len(refs) != 2 || refs[0].Kind != "finding" || refs[1].ID != 34 {
 		t.Fatalf("refs=%+v err=%v", refs, err)
 	}
@@ -207,7 +207,7 @@ func TestChatMentionWorkerReceivesServerDetails(t *testing.T) {
 }
 
 func TestChatMentionBoundedJSON(t *testing.T) {
-	long := strings.Repeat("中文", 10000)
+	long := strings.Repeat("\u4e2d\u6587", 10000)
 	items := make([]any, 102)
 	for i := range items {
 		items[i] = long
@@ -234,7 +234,7 @@ func TestChatMentionCatalogAndContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	var refs strings.Builder
-	fmt.Fprintf(&refs, "analyze @[Finding#%d client-forged title] @[企业#%d company (legacy label)] ", fid, cid)
+	fmt.Fprintf(&refs, "analyze @[Finding#%d client-forged title] @[\u4f01\u4e1a#%d company (legacy label)] ", fid, cid)
 	for _, kind := range []string{"root_domain", "subdomain", "ip", "app", "service", "endpoint"} {
 		var id int64
 		if err := pg.QueryRow(`INSERT INTO assets(type,company_id,domain,ip,app_name,url,method,extra)
@@ -286,7 +286,7 @@ func TestChatMentionCatalogAndContext(t *testing.T) {
 			t.Fatalf("search %s: %d %s", kind, w.Code, w.Body)
 		}
 	}
-	for _, query := range []string{"kind=unsupported", "q=" + url.QueryEscape(strings.Repeat("字", 201))} {
+	for _, query := range []string{"kind=unsupported", "q=" + url.QueryEscape(strings.Repeat("\u5b57", 201))} {
 		w := httptest.NewRecorder()
 		s.searchChatMentions(w, httptest.NewRequest("GET", "/api/chat/mentions?"+query, nil))
 		if w.Code != 400 {

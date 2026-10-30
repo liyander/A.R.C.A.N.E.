@@ -646,7 +646,7 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		// list_findings is kept: before reporting a vulnerability, check this task's confirmed vulnerabilities to avoid reporting the same one twice.
 		t.listFindings(),
 		t.addFinding(), t.recordFact(),
-		// asset management (handlers guard nil store internally)。
+		// asset management (handlers guard nil store internally).
 		// add_company_scope is not given to the worker: defining a company's asset scope is the responsibility of planning/main control/Auto; the worker only executes exploration.
 		t.insertAssets(), t.listAssets(),
 		// Cross-work lookback: the worker can also reuse other works' observations to avoid duplicate effort.

@@ -1,45 +1,45 @@
-# 旁路长对话与上下文预算
+# Side-question long conversations and context budget
 
-原实现将请求 JSON 的字符数直接视为 token，并继承主任务的 32K 输出预留，因此 HTML、JS 和工具结果较多时会提前拒绝正常旁路问题。
+The original implementation treated the character count of the request JSON directly as tokens and inherited the main task's 32K output reservation, so normal side questions were rejected early when there was a lot of HTML, JS and tool output.
 
-## 开源实现核对
+## Review of open-source implementations
 
-- [Grok CLI 旁路上下文](https://github.com/superagent-ai/grok-cli/blob/fb97af83f06dca873281d60168430f06c8de6324/src/agent/agent.ts#L739)：从最近的用户、助手文本中摘取片段，字符预算约 2000，每条至多截取 400 字符。未在此路径维护连续旁路问答历史。
-- [Grok CLI 独立请求](https://github.com/superagent-ai/grok-cli/blob/fb97af83f06dca873281d60168430f06c8de6324/src/utils/side-question.ts)：独立取消信号；模型支持时输出上限为 2048 tokens；不提供工具。
-- [Grok CLI 主会话压缩](https://github.com/superagent-ai/grok-cli/blob/fb97af83f06dca873281d60168430f06c8de6324/src/agent/compaction.ts)：估算 token、保留近期内容、把新内容更新进旧摘要，并处理跨回合截断。
-- [OpenCode 会话压缩](https://github.com/anomalyco/opencode/blob/b3f1a96c6dd7adeb28b36dd11add1998fc84d67b/packages/core/src/session/compaction.ts)：完整请求估算、输出/缓冲预留、近期内容加滚动摘要、无工具摘要请求；该实现默认近期预算 8000、摘要输出上限 4096 tokens。
-- [OpenCode 溢出恢复](https://github.com/anomalyco/opencode/blob/b3f1a96c6dd7adeb28b36dd11add1998fc84d67b/packages/core/src/session/runner/llm.ts)：尚未开始助手输出时才尝试溢出恢复，恢复后的调用不再进入同一溢出恢复路径。
+- [Grok CLI side-question context](https://github.com/superagent-ai/grok-cli/blob/fb97af83f06dca873281d60168430f06c8de6324/src/agent/agent.ts#L739): extracts snippets from the most recent user and assistant text, with a character budget of about 2000 and at most 400 characters per entry. It does not maintain a continuous side-question history on this path.
+- [Grok CLI standalone request](https://github.com/superagent-ai/grok-cli/blob/fb97af83f06dca873281d60168430f06c8de6324/src/utils/side-question.ts): an independent cancellation signal; an output cap of 2048 tokens when the model supports it; no tools.
+- [Grok CLI main-session compaction](https://github.com/superagent-ai/grok-cli/blob/fb97af83f06dca873281d60168430f06c8de6324/src/agent/compaction.ts): estimates tokens, keeps recent content, folds new content into the old summary, and handles truncation across turns.
+- [OpenCode session compaction](https://github.com/anomalyco/opencode/blob/b3f1a96c6dd7adeb28b36dd11add1998fc84d67b/packages/core/src/session/compaction.ts): whole-request estimation, output/buffer reservation, recent content plus a rolling summary, and a tool-free summarization request; that implementation defaults to a recent budget of 8000 and a summary output cap of 4096 tokens.
+- [OpenCode overflow recovery](https://github.com/anomalyco/opencode/blob/b3f1a96c6dd7adeb28b36dd11add1998fc84d67b/packages/core/src/session/runner/llm.ts): overflow recovery is attempted only before any assistant output has started, and the call after recovery does not enter the same recovery path again.
 
-ARTEX 借鉴独立输出预算、近期内容与滚动摘要、有限恢复的做法。保持 norma v0.3.6 的结构化消息与工具配对，不照搬 Grok 的文本摘录；不把 OpenCode 的主会话压缩事件写入 ARTEX 主 transcript。
+ARTEX borrows the practices of a separate output budget, recent content plus a rolling summary, and bounded recovery. It keeps norma v0.3.6's structured messages and tool pairing instead of copying Grok's text excerpts, and does not write OpenCode's main-session compaction events into the ARTEX main transcript.
 
-## 请求预算与执行
+## Request budget and execution
 
-- 消息沿用 norma 的按内容块 UTF-8 字节估算及 4/3 余量；额外计入系统提示、工具 schema 和消息封装开销。估算不是模型精确 token 计数。
-- 旁路输出默认最多 8192 tokens，也不超过主配置已设的输出上限。可用服务环境变量 `ARTEX_BTW_MAX_OUTPUT_TOKENS` 设置 256–32768 的上限；不会修改产品默认模型或主任务参数。
-- 输入预算为上下文窗口减去输出上限和安全余量；未知窗口使用平台默认 200K。安全余量为窗口的 5%，最小 128、最大 8192 tokens。
-- 成功问答按递增序号每批最多加载 20 组。最多保留 20 组原文，其 token 预算最多为输入预算的 1/4，且不超过 16K。
-- 超额问答更新到滚动摘要。摘要带历史来源与上下文时间；历史助手回答不等同于新的工具证据，冲突时优先依据最新主快照。
-- 主上下文仍过长时，仅摘要副本中的旧消息，近期最多保留 8K tokens；截取点不会拆开工具调用与结果。过大的单组会整体进入摘要。
-- 摘要输入按实际剩余窗口进行 UTF-8 安全分块，输出上限 2048 tokens；空摘要、截断、工具调用或超出摘要预算均不写缓存。单次旁路最多 12 次摘要调用，并受同一 120 秒超时限制；达到上限会明确失败，不无限循环。
-- 若模型首次返回上下文超限且尚未输出文本或工具调用，进一步缩减后最多重试一次；若估算大小没有下降，立即停止恢复。其他模型错误和部分流式输出不触发该恢复。
-- 所有已取得用量，包括摘要、失败尝试和取消时的用量，累加到同一旁路请求。Provider 不返回用量时仍只能记录零，不能把估算伪装成实际用量。
+- Messages keep norma's UTF-8 byte estimate per content block with a 4/3 margin; the system prompt, tool schemas and message wrapping overhead are counted additionally. The estimate is not an exact model token count.
+- Side-question output is capped at 8192 tokens by default and never exceeds the output cap already set in the main configuration. The service environment variable `ARTEX_BTW_MAX_OUTPUT_TOKENS` can set a cap between 256 and 32768; it does not change the product's default model or the main task's parameters.
+- The input budget is the context window minus the output cap and a safety margin; an unknown window uses the platform default of 200K. The safety margin is 5% of the window, at least 128 and at most 8192 tokens.
+- Successful Q&A is loaded in batches of at most 20 groups in increasing ordinal order. At most 20 groups are kept verbatim, with a token budget of at most 1/4 of the input budget and not more than 16K.
+- Excess Q&A is folded into the rolling summary. The summary carries the history source and context time; earlier assistant answers are not equal to new tool evidence, and on conflict the latest main snapshot prevails.
+- When the main context is still too long, only the old messages in the summarized copy are summarized, keeping at most 8K tokens of recent content; the cut point never separates a tool call from its result. A single group that is too large goes into the summary as a whole.
+- The summary input is split UTF-8-safely according to the actual remaining window, with an output cap of 2048 tokens; an empty summary, truncation, a tool call, or exceeding the summary budget is never written to the cache. A single side question makes at most 12 summary calls and is bound by the same 120-second timeout; hitting the limit fails explicitly and never loops forever.
+- If the model returns a context overflow the first time and has not yet output any text or tool call, it retries at most once after reducing further; if the estimated size did not drop, recovery stops immediately. Other model errors and partial streamed output do not trigger this recovery.
+- All usage obtained, including that of summaries, failed attempts and cancellations, is accumulated onto the same side-question request. When a provider returns no usage, only zero can be recorded; an estimate must not be disguised as actual usage.
 
-## 持久化与界面
+## Persistence and UI
 
-`side_question_sessions.memory` 保存旧问答摘要、覆盖的 ordinal，以及按快照身份缓存的主上下文摘要。`side_question_requests.context_info` 保存准备阶段、实际回放组数、摘要使用情况和预算估算。
+`side_question_sessions.memory` stores the summary of old Q&A, the ordinal it covers, and the main-context summary cached by snapshot identity. `side_question_requests.context_info` stores the preparation stage, the number of groups actually replayed, summary usage and the budget estimate.
 
-摘要只在原请求仍运行且清理版本匹配时保存；清空同时清除缓存，迟到写入不会恢复已清理数据。新快照不复用旧快照摘要。摘要字段随 v3 任务归档保存；恢复旧 v3 缺失字段时补空对象，v1/v2 继续兼容。
+A summary is saved only while the original request is still running and the cleanup version matches; clearing also clears the cache, and a late write does not restore data that was already cleaned. A new snapshot does not reuse the summary of an old snapshot. The summary fields are saved with the v3 task archive; when an old v3 is restored with them missing, empty objects are filled in, and v1/v2 stay compatible.
 
-POST 先接纳并返回请求，准备与压缩在后台执行，不持有准入锁或数据库事务。SSE/历史显示准备、整理问答、压缩副本、回答阶段；压缩失败作为该旁路请求的失败终态保存。前端保留错误并恢复本次失败问题的草稿，不用悬浮通知遮挡输入框；历史轮询不再清掉提交错误。
+POST first admits the request and returns it, while preparation and compaction run in the background without holding the admission lock or a database transaction. SSE/history show the stages of preparation, organizing Q&A, compacting the copy, and answering; a compaction failure is saved as the failed terminal state of that side-question request. The frontend keeps the error and restores the draft of the failed question, without covering the input box with a floating notification; history polling no longer clears the submission error.
 
-## 测试覆盖与复现
+## Test coverage and reproduction
 
-上下文预算的回归覆盖包括：
+Regression coverage of the context budget includes:
 
-- 19/20/21/50 组问答的回放边界、摘要保留与缓存复用。
-- 长中文回答、结构化工具配对、摘要分块预算与快照隔离。
-- 摘要失败、取消、截断、无效返回及调用上限。
-- 上下文溢出后的单次恢复、未缩小输入时停止，以及部分输出后不重试。
-- 清空与迟到写入、持久化恢复及归档兼容。
+- Replay boundaries, summary retention and cache reuse for 19/20/21/50 groups of Q&A.
+- Long non-English answers, structured tool pairing, summary chunk budgets and snapshot isolation.
+- Summary failure, cancellation, truncation, invalid returns and the call limit.
+- A single recovery after context overflow, stopping when the input did not shrink, and no retry after partial output.
+- Clearing and late writes, persistence recovery, and archive compatibility.
 
-用例位于 [context_test.go](context_test.go)、[sidequestion_test.go](sidequestion_test.go) 及数据库、服务接口测试中。复现命令和界面检查项见 [测试指南](VALIDATION.md)。
+The cases are in [context_test.go](context_test.go), [sidequestion_test.go](sidequestion_test.go), and the database and service-interface tests. For reproduction commands and UI checks see the [test guide](VALIDATION.md).

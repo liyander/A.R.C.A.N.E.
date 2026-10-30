@@ -210,10 +210,8 @@ func ParseVerdict(text string) Verdict {
 	return Verdict{}
 }
 
-// commentFormats are the accepted three-part comment labels. The English form
-// is what JudgeOutputContract asks for; the legacy Chinese form is still
-// accepted from older saved policies and models that keep answering in it.
+// commentFormats are the accepted three-part comment labels, as asked for by
+// JudgeOutputContract.
 var commentFormats = []struct{ action, consequence, rule string }{
 	{"Action:", "; Consequence if successful:", "; Matched rule:"},
-	{"实际操作：", "；成功后的后果：", "；命中规则："},
 }
