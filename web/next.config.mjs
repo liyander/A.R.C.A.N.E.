@@ -11,6 +11,8 @@ const nextConfig = {
   // Keep a parent directory's lockfile from affecting root inference and asset path generation.
   turbopack: { root: fileURLToPath(new URL(".", import.meta.url)) },
   reactCompiler: true,
+  // Hide the Next.js dev-mode badge.
+  devIndicators: false,
   // Allow LAN IPs to access dev assets (HMR); add or remove as needed.
   // In dev, allow any IPv4 origin to access /_next/* and HMR (unaffected by LAN IP changes).
   // Note: Next forbids a bare "*" for security, so use segment wildcards; "*.*.*.*" matches any IPv4.
