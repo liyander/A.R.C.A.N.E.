@@ -9,6 +9,10 @@ Notable changes to this project are recorded in this file. The format follows [K
 #### New features
 
 - **Static-analysis results can be imported and linked to runtime findings**: SARIF 2.1.0 results are stored with CWE, severity, file and line, optional route/parameter hints and the source → sink trace, and linked to the runtime findings that prove the flaw exploitable. Auto-correlation scores class, route and parameter matches with recorded reasons; links can also be created, confirmed, rejected and removed by hand. Confirming a link marks the static finding as confirmed. New tables `sast_findings` and `finding_correlations` are created automatically; see `docs/sast-dast-correlation.md`.
+- **Route extraction from source**: scans a workspace directory (such as source recovered during a task) for route declarations in JavaScript/TypeScript, Python, Java/Kotlin, PHP, Go, Ruby and C#, and fills in the route and parameter of static findings that have none.
+- **Runtime verification intents**: one click (or one call per task) turns an unverified static finding into an exploration intent that asks a worker to prove or disprove it, carrying the CWE, location, route, parameter and data flow. A finding gets at most one intent.
+- **SARIF export**: static findings, with verification status and linked runtime findings, can be downloaded as SARIF and re-imported.
+- **Code Security page and Code links card**: a new sidebar page for importing, correlating, verifying and reviewing static findings, and a card on the finding details page that shows the linked code locations.
 
 ## [0.3.19] - 2026-10-17
 

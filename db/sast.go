@@ -46,6 +46,8 @@ type SASTFinding struct {
 	CodeTrace []string  `json:"code_trace"`
 	Status    string    `json:"status"`
 	CreatedAt time.Time `json:"created_at"`
+	// VerifyIntentID is the exploration intent created to verify this finding.
+	VerifyIntentID *int64 `json:"verify_intent_id"`
 	// Populated by ListSASTFindings: how many runtime findings are linked.
 	ConfirmedLinks int `json:"confirmed_links"`
 	SuggestedLinks int `json:"suggested_links"`
@@ -71,12 +73,12 @@ type Correlation struct {
 }
 
 const sastCols = `s.id, s.task_id, s.tool, s.rule_id, s.cwe, s.severity, s.message, s.file_path,
-       s.start_line, s.end_line, s.route_hint, s.param_hint, s.code_trace, s.status, s.created_at`
+       s.start_line, s.end_line, s.route_hint, s.param_hint, s.code_trace, s.status, s.created_at, s.verify_intent_id`
 
 func scanSAST(row interface{ Scan(...any) error }, s *SASTFinding) error {
 	var trace string
 	if err := row.Scan(&s.ID, &s.TaskID, &s.Tool, &s.RuleID, &s.CWE, &s.Severity, &s.Message,
-		&s.FilePath, &s.StartLine, &s.EndLine, &s.RouteHint, &s.ParamHint, &trace, &s.Status, &s.CreatedAt); err != nil {
+		&s.FilePath, &s.StartLine, &s.EndLine, &s.RouteHint, &s.ParamHint, &trace, &s.Status, &s.CreatedAt, &s.VerifyIntentID); err != nil {
 		return err
 	}
 	_ = json.Unmarshal([]byte(trace), &s.CodeTrace)
@@ -147,7 +149,7 @@ func (d *DB) ListSASTFindings(taskID *int64, limit int) ([]*SASTFinding, error) 
 		s := &SASTFinding{}
 		var trace string
 		if err := rows.Scan(&s.ID, &s.TaskID, &s.Tool, &s.RuleID, &s.CWE, &s.Severity, &s.Message,
-			&s.FilePath, &s.StartLine, &s.EndLine, &s.RouteHint, &s.ParamHint, &trace, &s.Status, &s.CreatedAt,
+			&s.FilePath, &s.StartLine, &s.EndLine, &s.RouteHint, &s.ParamHint, &trace, &s.Status, &s.CreatedAt, &s.VerifyIntentID,
 			&s.ConfirmedLinks, &s.SuggestedLinks); err != nil {
 			return nil, err
 		}
@@ -351,4 +353,78 @@ func (d *DB) AutoCorrelate(taskID *int64) (int, error) {
 		}
 	}
 	return written, nil
+}
+
+// GetSASTFinding loads one static finding.
+func (d *DB) GetSASTFinding(id int64) (*SASTFinding, error) {
+	s := &SASTFinding{}
+	err := scanSAST(d.QueryRow(`SELECT `+sastCols+` FROM sast_findings s WHERE s.id = $1`, id), s)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrSASTNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// SetSASTRoute fills the route (and parameter, when empty) of a static finding.
+// It never overwrites a route that is already set. Returns whether it changed.
+func (d *DB) SetSASTRoute(id int64, route, param string) (bool, error) {
+	res, err := d.Exec(`UPDATE sast_findings SET route_hint = $2,
+		param_hint = CASE WHEN param_hint = '' THEN $3 ELSE param_hint END
+		WHERE id = $1 AND route_hint = ''`, id, route, param)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// ClaimSASTVerifyIntent records the verification intent for a finding. It
+// returns false when an intent was already recorded, so a finding is verified
+// at most once.
+func (d *DB) ClaimSASTVerifyIntent(id, intentID int64) (bool, error) {
+	res, err := d.Exec(`UPDATE sast_findings SET verify_intent_id = $2 WHERE id = $1 AND verify_intent_id IS NULL`, id, intentID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// ReleaseSASTVerifyIntent clears the recorded intent, used when creating it failed.
+func (d *DB) ReleaseSASTVerifyIntent(id int64) error {
+	_, err := d.Exec(`UPDATE sast_findings SET verify_intent_id = NULL WHERE id = $1`, id)
+	return err
+}
+
+// ExportSAST returns every static finding (optionally one task's) with its
+// correlations, in the shape sast.BuildSARIF expects.
+func (d *DB) ExportSAST(taskID *int64) ([]sast.ExportItem, error) {
+	list, err := d.ListSASTFindings(taskID, 1000)
+	if err != nil {
+		return nil, err
+	}
+	links, err := d.ListCorrelations(0, 0, "")
+	if err != nil {
+		return nil, err
+	}
+	bySAST := map[int64][]sast.ExportLink{}
+	for _, c := range links {
+		bySAST[c.SASTID] = append(bySAST[c.SASTID], sast.ExportLink{FindingID: c.FindingID, Status: c.Status, Score: c.Score})
+	}
+	out := make([]sast.ExportItem, 0, len(list))
+	for _, s := range list {
+		out = append(out, sast.ExportItem{
+			ID: s.ID, Status: s.Status,
+			Result: sast.Result{
+				Tool: s.Tool, RuleID: s.RuleID, CWE: s.CWE, Severity: s.Severity, Message: s.Message,
+				FilePath: s.FilePath, StartLine: s.StartLine, EndLine: s.EndLine,
+				RouteHint: s.RouteHint, ParamHint: s.ParamHint, CodeTrace: s.CodeTrace,
+			},
+			Links: bySAST[s.ID],
+		})
+	}
+	return out, nil
 }

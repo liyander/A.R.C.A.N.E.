@@ -74,6 +74,12 @@ import type {
   SessionTokenUsage,
   Settings,
   Severity,
+  SastCorrelation,
+  SastFinding,
+  SastImportResult,
+  SastRouteScan,
+  SastStatus,
+  CorrelationStatus,
   SkillCall,
   SkillItem,
   SSProject,
@@ -584,6 +590,72 @@ export const api = {
     const a = document.createElement("a");
     a.href = url;
     a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+  // ---- SAST / DAST correlation ----
+  sastFindings: (task?: string) =>
+    get<{ findings: SastFinding[] }>(`/sast/findings${task ? `?task_id=${encodeURIComponent(task)}` : ""}`).then((r) =>
+      arr(r.findings),
+    ),
+  // Import a SARIF 2.1.0 document (raw text body). correlate=true runs auto-correlation straight after.
+  sastImport: (sarif: string, opts: { task?: string; correlate?: boolean } = {}) => {
+    const p = new URLSearchParams();
+    if (opts.task) p.set("task_id", opts.task);
+    if (opts.correlate) p.set("correlate", "1");
+    const qs = p.toString();
+    return http<SastImportResult>(`/sast/import${qs ? `?${qs}` : ""}`, { method: "POST", body: sarif });
+  },
+  sastSetStatus: (id: number, status: SastStatus) => patch<{ ok: boolean }>(`/sast/findings/${id}`, { status }),
+  sastDelete: (id: number) => del<{ ok: boolean }>(`/sast/findings/${id}`),
+  sastCorrelate: (task?: string) =>
+    post<{ links_written: number }>(`/sast/correlate${task ? `?task_id=${encodeURIComponent(task)}` : ""}`),
+  sastCorrelations: (filter: { sastId?: number; findingId?: number; status?: CorrelationStatus } = {}) => {
+    const p = new URLSearchParams();
+    if (filter.sastId) p.set("sast_id", String(filter.sastId));
+    if (filter.findingId) p.set("finding_id", String(filter.findingId));
+    if (filter.status) p.set("status", filter.status);
+    const qs = p.toString();
+    return get<{ correlations: SastCorrelation[] }>(`/sast/correlations${qs ? `?${qs}` : ""}`).then((r) =>
+      arr(r.correlations),
+    );
+  },
+  sastLink: (sastId: number, findingId: number) =>
+    post<SastCorrelation>("/sast/correlations", { sast_id: sastId, finding_id: findingId }),
+  sastSetCorrelation: (id: number, status: CorrelationStatus) =>
+    patch<SastCorrelation>(`/sast/correlations/${id}`, { status }),
+  sastUnlink: (id: number) => del<{ ok: boolean }>(`/sast/correlations/${id}`),
+  // Code locations linked to one runtime finding.
+  findingCodeLinks: (findingId: string) =>
+    get<{ links: SastCorrelation[] }>(`/exploration/findings/${encodeURIComponent(findingId)}/code-links`).then((r) =>
+      arr(r.links),
+    ),
+  // Queue a verification intent for one static finding (task defaults to the finding's own task).
+  sastVerify: (id: number, task?: string) =>
+    post<{ task_id: string; intent_id: string; created: boolean }>(
+      `/sast/findings/${id}/verify`,
+      task ? { task_id: Number(task) } : undefined,
+    ),
+  sastVerifyAll: (task: string) =>
+    post<{ queued: number; skipped: number; failed: string[] | null }>(
+      `/sast/verify?task_id=${encodeURIComponent(task)}`,
+    ),
+  // Fill route/param hints from route declarations found in a workspace directory (e.g. recovered source).
+  sastExtractRoutes: (dir: string, task?: string) =>
+    post<SastRouteScan>("/sast/routes/extract", { dir, task_id: task ? Number(task) : undefined }),
+  // Download the static findings, with correlation state, as SARIF.
+  sastExport: async (task?: string) => {
+    const token = getToken();
+    const r = await fetch(`/api/sast/export${task ? `?task_id=${encodeURIComponent(task)}` : ""}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!r.ok) throw new Error(`export: ${r.status}`);
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "artex-sast.sarif";
     document.body.appendChild(a);
     a.click();
     a.remove();

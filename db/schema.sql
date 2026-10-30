@@ -1426,6 +1426,7 @@ CREATE TABLE IF NOT EXISTS sast_findings (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (fingerprint)
 );
+ALTER TABLE sast_findings ADD COLUMN IF NOT EXISTS verify_intent_id BIGINT; -- exploration intent created to verify this finding
 CREATE INDEX IF NOT EXISTS idx_sast_findings_task ON sast_findings(task_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_sast_findings_cwe ON sast_findings(cwe);
 

@@ -1612,3 +1612,58 @@ export interface InterceptExecution {
   seq: number;
   items: Activity[];
 }
+
+// ---- SAST / DAST correlation ----
+export type SastStatus = "unverified" | "confirmed" | "false_positive";
+export type CorrelationStatus = "suggested" | "confirmed" | "rejected";
+
+export interface SastFinding {
+  id: number;
+  task_id: number | null;
+  tool: string;
+  rule_id: string;
+  cwe: string;
+  severity: string;
+  message: string;
+  file_path: string;
+  start_line: number;
+  end_line: number;
+  route_hint: string;
+  param_hint: string;
+  code_trace: string[];
+  status: SastStatus;
+  created_at: string;
+  verify_intent_id: number | null;
+  confirmed_links: number;
+  suggested_links: number;
+}
+
+export interface SastCorrelation {
+  id: number;
+  sast_id: number;
+  finding_id: number;
+  score: number;
+  method: "auto" | "manual";
+  status: CorrelationStatus;
+  reasons: string[];
+  created_at: string;
+  sast_message?: string;
+  sast_cwe?: string;
+  sast_file?: string;
+  sast_line?: number;
+  finding_name?: string;
+  finding_class?: string;
+}
+
+export interface SastImportResult {
+  imported: number;
+  skipped_duplicates: number;
+  links_written?: number;
+}
+
+export interface SastRouteScan {
+  files_scanned: number;
+  routes_found: number;
+  findings_updated: number;
+  truncated: boolean;
+}

@@ -9,6 +9,7 @@ import { ArrowLeftIcon, ArrowUpRightIcon, ShieldAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { CopyButton } from "@/components/copy-button";
+import { FindingCodeLinksPanel } from "@/components/finding-code-links-panel";
 import { FindingRetestPanel } from "@/components/finding-retest-panel";
 import { FindingTrafficPanel } from "@/components/finding-traffic-panel";
 import { Markdown } from "@/components/markdown";
@@ -173,6 +174,7 @@ function FindingDetailInner() {
                 </CardContent>
               </Card>
               <FindingRetestPanel key={id} findingId={id} readOnly={finding.inherited} onCompleted={load} />
+              <FindingCodeLinksPanel key={`code-${id}`} findingId={id} />
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm">Evidence / PoC</CardTitle>
@@ -203,7 +205,9 @@ function FindingDetailInner() {
                 <CardContent>
                   {finding.report_stale ? (
                     <Alert>
-                      <AlertDescription>Traffic evidence has changed; the detailed report needs updating.</AlertDescription>
+                      <AlertDescription>
+                        Traffic evidence has changed; the detailed report needs updating.
+                      </AlertDescription>
                     </Alert>
                   ) : null}
                   {finding.report ? (
