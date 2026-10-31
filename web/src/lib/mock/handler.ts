@@ -1109,6 +1109,310 @@ function routeSast(m: string, path: string, q: URLSearchParams, b: Record<string
   return { ok: true };
 }
 
+const mockSnapshots = [
+  {
+    id: 3,
+    task_id: 3,
+    label: "After fixes (week 3)",
+    counts: { critical: 0, high: 2, medium: 4, low: 3 },
+    total: 9,
+    created_at: "2026-10-28T09:00:00Z",
+  },
+  {
+    id: 2,
+    task_id: 3,
+    label: "Week 2",
+    counts: { critical: 1, high: 4, medium: 5, low: 3 },
+    total: 13,
+    created_at: "2026-10-21T09:00:00Z",
+  },
+  {
+    id: 1,
+    task_id: 3,
+    label: "Initial assessment",
+    counts: { critical: 2, high: 5, medium: 6, low: 4 },
+    total: 17,
+    created_at: "2026-10-14T09:00:00Z",
+  },
+];
+
+function routeAssess(m: string, path: string, b: Record<string, unknown>): unknown {
+  if (path === "/assess/snapshots" && m === "GET") return { snapshots: structuredClone(mockSnapshots) };
+  if (path === "/assess/snapshots" && m === "POST") {
+    const s = {
+      id: mockSnapshots.length + 1,
+      task_id: Number(b.task_id ?? 0),
+      label: String(b.label ?? ""),
+      counts: { critical: 0, high: 2, medium: 3, low: 0 },
+      total: 5,
+      created_at: new Date().toISOString(),
+    };
+    mockSnapshots.unshift(s);
+    return s;
+  }
+  if (path.startsWith("/assess/snapshots/") && m === "DELETE") return { deleted: true };
+  if (path === "/assess/diff") {
+    return {
+      from: 1,
+      to: "live",
+      diff: {
+        counts: { new: 1, fixed: 3, unchanged: 2 },
+        new: [
+          {
+            key: "f:1",
+            kind: "finding",
+            ref: 31,
+            title: "Open redirect on the login page",
+            severity: "medium",
+            status: "pending",
+          },
+        ],
+        fixed: [
+          {
+            key: "f:2",
+            kind: "finding",
+            ref: 9,
+            title: "Remote code execution in marketing CMS",
+            severity: "critical",
+            status: "fixed",
+          },
+          {
+            key: "s:3",
+            kind: "static",
+            ref: 2,
+            title: "Tainted value reaches a SQL query (src/main/OrderDao.java:42)",
+            severity: "high",
+            status: "confirmed",
+          },
+          { key: "f:4", kind: "finding", ref: 12, title: "Weak JWT signing key", severity: "high", status: "fixed" },
+        ],
+        unchanged: [
+          {
+            key: "f:5",
+            kind: "finding",
+            ref: 11,
+            title: "SQL injection in the order lookup",
+            severity: "high",
+            status: "confirmed",
+          },
+          {
+            key: "f:6",
+            kind: "finding",
+            ref: 14,
+            title: "Default credentials on admin console",
+            severity: "medium",
+            status: "pending",
+          },
+        ],
+      },
+    };
+  }
+  return { ok: true };
+}
+
+const mockJewels = [
+  {
+    asset_id: 21,
+    label: "Payments",
+    type: "service",
+    display: "https://pay.acme.com",
+    created_at: "2026-10-20T08:00:00Z",
+  },
+  { asset_id: 34, label: "Customer DB", type: "ip", display: "10.20.0.15", created_at: "2026-10-20T08:01:00Z" },
+];
+
+const mockRanked = [
+  {
+    finding: {
+      id: 11,
+      task_id: 3,
+      name: "SQL injection in the order lookup",
+      severity: "high",
+      status: "confirmed",
+      asset_ids: [22],
+    },
+    score: 92.4,
+    blast_radius: 14,
+    jewel_hops: 1,
+    jewel: { id: 21, type: "service", label: "https://pay.acme.com" },
+    path: [
+      { id: 22, type: "endpoint", label: "GET /api/orders" },
+      { id: 21, type: "service", label: "https://pay.acme.com" },
+    ],
+    reasons: ["high severity", "1 hop(s) from crown jewel https://pay.acme.com", "14 related assets within 2 hops"],
+  },
+  {
+    finding: {
+      id: 14,
+      task_id: 3,
+      name: "Default credentials on admin console",
+      severity: "medium",
+      status: "pending",
+      asset_ids: [40],
+    },
+    score: 71.6,
+    blast_radius: 9,
+    jewel_hops: 2,
+    jewel: { id: 34, type: "ip", label: "10.20.0.15" },
+    path: [
+      { id: 40, type: "service", label: "https://admin.acme.com" },
+      { id: 41, type: "subdomain", label: "admin.acme.com" },
+      { id: 34, type: "ip", label: "10.20.0.15" },
+    ],
+    reasons: ["medium severity", "2 hop(s) from crown jewel 10.20.0.15", "9 related assets within 2 hops"],
+  },
+  {
+    finding: {
+      id: 9,
+      task_id: 3,
+      name: "Remote code execution in marketing CMS",
+      severity: "critical",
+      status: "confirmed",
+      asset_ids: [55],
+    },
+    score: 48.0,
+    blast_radius: 4,
+    jewel_hops: -1,
+    reasons: ["critical severity", "4 related assets within 2 hops"],
+  },
+];
+
+function routeRisk(m: string, path: string, b: Record<string, unknown>): unknown {
+  if (path === "/risk/crown-jewels" && m === "GET") return { crown_jewels: structuredClone(mockJewels) };
+  if (path === "/risk/crown-jewels" && m === "POST") {
+    const j = {
+      asset_id: Number(b.asset_id),
+      label: String(b.label ?? ""),
+      type: "service",
+      display: `asset #${b.asset_id}`,
+      created_at: new Date().toISOString(),
+    };
+    mockJewels.push(j);
+    return j;
+  }
+  if (path.startsWith("/risk/crown-jewels/") && m === "DELETE") {
+    const id = Number(path.split("/").pop());
+    const i = mockJewels.findIndex((j) => j.asset_id === id);
+    if (i >= 0) mockJewels.splice(i, 1);
+    return { deleted: true };
+  }
+  if (path === "/risk/findings") {
+    return {
+      findings: structuredClone(mockRanked),
+      graph: { assets: 412, edges: 977, crown_jewels: mockJewels.length },
+    };
+  }
+  return { ok: true };
+}
+
+const mockVulnMatches = [
+  {
+    component: { name: "log4j-core", version: "2.14.1", ecosystem: "Maven", source: "services/billing/pom.xml" },
+    advisory: {
+      id: "GHSA-jfh8-c2jp-5v3q",
+      cves: ["CVE-2021-44228"],
+      summary: "Remote code execution via JNDI lookups in log messages",
+      severity: "critical",
+      cvss: 10,
+      ecosystem: "Maven",
+      package: "org.apache.logging.log4j:log4j-core",
+    },
+    kev: {
+      cve: "CVE-2021-44228",
+      name: "Apache Log4j2 Remote Code Execution",
+      date_added: "2021-12-10",
+      ransomware: true,
+    },
+    epss: 0.944,
+    epss_percentile: 0.9995,
+    priority: "act_now",
+    score: 99,
+    fixed_in: "2.15.0",
+    reasons: [
+      "listed in CISA KEV (exploited in the wild), used in ransomware campaigns",
+      "EPSS 94.4% chance of exploitation in 30 days",
+      "CVSS 10",
+      "fixed in 2.15.0",
+    ],
+  },
+  {
+    component: { name: "lodash", version: "4.17.20", ecosystem: "npm", source: "web/package-lock.json" },
+    advisory: {
+      id: "GHSA-35jh-r3h4-6jhm",
+      cves: ["CVE-2021-23337"],
+      summary: "Command injection in lodash template",
+      severity: "high",
+      cvss: 7.2,
+      ecosystem: "npm",
+      package: "lodash",
+    },
+    epss: 0.012,
+    epss_percentile: 0.85,
+    priority: "medium",
+    score: 36.5,
+    fixed_in: "4.17.21",
+    reasons: ["CVSS 7.2", "fixed in 4.17.21"],
+  },
+  {
+    component: { name: "django", version: "3.2.1", ecosystem: "PyPI", source: "api/requirements.txt" },
+    advisory: {
+      id: "GHSA-2hrw-hx67-34x6",
+      cves: ["CVE-2021-33203"],
+      summary: "Potential directory traversal via admindocs",
+      severity: "medium",
+      cvss: 4.9,
+      ecosystem: "PyPI",
+      package: "django",
+    },
+    epss: 0.003,
+    epss_percentile: 0.62,
+    priority: "low",
+    score: 24.6,
+    fixed_in: "3.2.4",
+    reasons: ["CVSS 4.9", "fixed in 3.2.4"],
+  },
+];
+
+function routeVulnIntel(m: string, path: string): unknown {
+  if (path === "/vulnintel/status") {
+    return {
+      feeds: [
+        { feed: "osv", count: 41_208, updated: "2026-10-30T06:00:00Z" },
+        { feed: "kev", count: 1_412, updated: "2026-10-30T06:00:00Z" },
+        { feed: "epss", count: 278_903, updated: "2026-10-30T06:00:00Z" },
+      ],
+      sources: {},
+    };
+  }
+  if (path.startsWith("/vulnintel/feeds/") || path.startsWith("/vulnintel/fetch/")) {
+    return { feed: path.split("/").pop(), imported: 0, source: "" };
+  }
+  if (m === "POST" && (path === "/vulnintel/scan" || path === "/vulnintel/match")) {
+    return {
+      manifests: 3,
+      components: mockVulnMatches.map((x) => x.component),
+      matches: structuredClone(mockVulnMatches),
+      summary: { act_now: 1, high: 0, medium: 1, low: 1 },
+    };
+  }
+  return { ok: true };
+}
+
+const mockTokenSaver = {
+  config: { enabled: true, level: "lite", compress_tool_results: true, max_tool_result_chars: 12000 },
+  stats: {
+    calls: 1843,
+    tool_results_touched: 612,
+    tool_chars_seen: 48_200_000,
+    chars_saved: 17_900_000,
+    estimated_tokens_saved: 4_475_000,
+  },
+  directives: {
+    lite: "Response style: be concise. No greetings, pleasantries, apologies or restating the task.",
+    full: "Response style: terse, telegraphic. Drop articles, filler, pleasantries and hedging; fragments ok.",
+  },
+};
+
 const mockSecReport = {
   target: "recovered/acme-cms",
   files_scanned: 312,
@@ -1319,6 +1623,13 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     return routeSast(m, path, q, b);
   }
   if (path.startsWith("/secresearch/")) return routeSecResearch(m, path, q, b);
+  if (path.startsWith("/vulnintel/")) return routeVulnIntel(m, path);
+  if (path.startsWith("/risk/")) return routeRisk(m, path, b);
+  if (path.startsWith("/assess/")) return routeAssess(m, path, b);
+  if (path === "/llm/token-saver") {
+    if (m === "PUT") Object.assign(mockTokenSaver.config, b);
+    return structuredClone(mockTokenSaver);
+  }
   if (path.startsWith("/exploitdev/")) return routeExploit(m, path, q, b);
 
   if (path === "/chat/mentions" && m === "GET") {

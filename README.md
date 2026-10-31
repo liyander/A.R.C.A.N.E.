@@ -21,6 +21,8 @@ Go backend · PostgreSQL · Next.js console
 - [Quick start on Windows (one file)](#quick-start-on-windows-one-file)
 - [SAST / DAST correlation](#sast--dast-correlation)
 - [Security Research & Exploit Development](#security-research--exploit-development)
+- [Prioritization & continuous assessment](#prioritization--continuous-assessment)
+- [Token saver](#token-saver)
 - [Installation](#installation) · [Updating](#updating) · [Configuration](#configuration)
 - [Development](#development) · [System architecture](#system-architecture)
 - [License and disclaimer](#license-and-disclaimer)
@@ -35,6 +37,8 @@ A.R.C.A.N.E. runs teams of LLM agents against an authorised scope and keeps ever
 - **Dual graph**: an exploration graph (what was tried and why) and an asset graph (domains, hosts, ports, sites, endpoints) shared across tasks.
 - **Findings with evidence**: each finding carries the recorded traffic, tool output and session that proved it, plus manual or agent-driven **retests**.
 - **SAST / DAST correlation**: import SARIF from any static analyser and link code flaws to the runtime findings that prove them exploitable.
+- **Prioritization**: CVE matching ranked by CISA KEV and EPSS, crown-jewel-aware risk ranking over the asset graph, and snapshot diffs plus a CI gate for continuous assessment.
+- **Token saver**: compresses tool output and trims replies (caveman-style) on every model call, with prompt caching intact.
 - **Human in the loop**: chat with any agent, ask side questions, approve or block risky actions with intercept rules and asset blocking.
 - **Traffic recording**: a built-in proxy (`:8788`) captures every request the agents make.
 - **Operations**: per-model token accounting, multiple LLM providers with failover, MCP servers, skills, notifications, one-click updates.
@@ -49,6 +53,8 @@ A.R.C.A.N.E. runs teams of LLM agents against an authorised scope and keeps ever
 - **Redesigned console.** IBM Plex type, a paper/ink light theme and a graphite dark theme (dark by default), one teal signal colour kept separate from severity colours, hairline borders instead of shadows, a flat sidebar and new sign-in and setup pages.
 - **SAST / DAST correlation engine** with a **Code Security** page, route extraction from source, one-click verification tasks and SARIF export.
 - **Security Research** and **Exploit Development** modules: analyze source and binaries for their security posture, and turn correlated evidence for an authorized task into a proof-of-concept plan.
+- **Vulnerability intelligence**, **risk prioritization** and **continuous assessment** (snapshot diffs + CI gate).
+- **Token saver** that cuts the tokens agents spend per call.
 - **One-file Windows launcher**: `run-arcane-windows.bat` builds, provisions PostgreSQL and starts everything.
 - **English throughout**: the interface, prompts, docs and comments are in English.
 
@@ -71,6 +77,14 @@ See [CHANGELOG.md](CHANGELOG.md) for details.
 | Security Research | Exploit Development |
 | :---: | :---: |
 | ![Security Research](screenshots/research.png) | ![Exploit Development](screenshots/exploitdev.png) |
+
+| Vulnerability intelligence | Risk prioritization |
+| :---: | :---: |
+| ![Vuln Intel](screenshots/vulnintel.png) | ![Risk](screenshots/risk.png) |
+
+| Continuous assessment | Token saver |
+| :---: | :---: |
+| ![Assessments](screenshots/assessments.png) | ![Token saver](screenshots/tokensaver.png) |
 
 | Findings | Assets |
 | :---: | :---: |
@@ -138,6 +152,24 @@ task, lists the mitigations in play, and keeps the PoC non-destructive; running 
 goes through the intercept/approval gates. It is not a weaponized-exploit generator.
 
 Full details: [docs/security-research-exploit-dev.md](docs/security-research-exploit-dev.md).
+
+---
+
+## Prioritization & continuous assessment
+
+- **Vuln Intel** maps components to known vulnerabilities. It reads lockfiles and pinned manifests from a workspace, or takes a list by hand, matches them against imported OSV advisories, and ranks the results: anything in **CISA KEV** first, then by **EPSS** exploitation probability, then by CVSS. Each match shows its fixed version. Feeds can be fetched on the server or imported as files on an offline install.
+- **Risk** ranks open findings by business impact. Mark crown-jewel assets, and each finding is scored by severity, its distance to the nearest crown jewel over the asset graph (inferred from domains, DNS records, IPs, services and URLs), and its blast radius. The path to the crown jewel is shown.
+- **Assessments** captures snapshots of a task's open findings and diffs them into new / fixed / still open. Findings are matched across runs, so a re-test lines up with the original. A **CI gate** endpoint takes SARIF from your pipeline and returns pass/fail by policy: severity threshold, exploit-confirmed only, new since a baseline.
+
+Details: [docs/prioritization-and-continuous-assessment.md](docs/prioritization-and-continuous-assessment.md).
+
+---
+
+## Token saver
+
+Agents re-send their whole history every turn, so long tool output is paid for again and again. The token saver (System → LLM → *Token saver*) compresses tool results before each call: colour codes are stripped, repeated lines folded, and long output clipped to its head and tail. An optional style directive inspired by [caveman](https://github.com/JuliusBrussee/caveman) also trims replies, at `lite` or `full` strength, without altering commands, paths or code. The transforms are deterministic, so prompt caching keeps hitting. Savings are shown live.
+
+Details: [docs/token-saver.md](docs/token-saver.md).
 
 ---
 

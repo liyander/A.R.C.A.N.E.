@@ -40,6 +40,7 @@ var BuildVersion = "dev"
 // frontend.
 type Server struct {
 	m      *Manager
+	tokens tokenSaverState // token-saver config + cumulative savings (token_saver.go)
 	engine *Engine
 	ctx    context.Context
 
@@ -758,6 +759,10 @@ func (s *Server) Handler() http.Handler {
 	s.registerSAST(mux)
 	s.registerSecResearch(mux)
 	s.registerExploitDev(mux)
+	s.registerTokenSaver(mux)
+	s.registerVulnIntel(mux)
+	s.registerRisk(mux)
+	s.registerAssess(mux)
 	mux.HandleFunc("GET /api/exploration/findings", s.findings)
 	mux.HandleFunc("GET /api/exploration/findings/groups", s.findingGroups)
 	mux.HandleFunc("GET /api/exploration/findings/asset-tree", s.findingAssetTree)

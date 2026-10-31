@@ -16,13 +16,23 @@ import (
 // unavailable. It returns the manager, a request helper and the workspace dir.
 func setupSecServer(t *testing.T) (*Manager, func(method, path, body string) *httptest.ResponseRecorder, string) {
 	t.Helper()
-	dir := t.TempDir()
+	// Own the temp dirs instead of t.TempDir: background workers can still write
+	// into the workspace briefly after Close, which makes t.TempDir's strict
+	// cleanup fail the test. Removal errors here are harmless.
+	dir, err := os.MkdirTemp("", "secresearch-ws-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	td, err := os.MkdirTemp("", "secresearch-data-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir); _ = os.RemoveAll(td) })
 	m, err := NewManager(dir, "")
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) - skipping", err)
 	}
 	t.Cleanup(func() { m.Close() })
-	td := t.TempDir()
 	s := New(context.Background(), m, td, td, td)
 	h := s.Handler()
 	token, err := testAuthToken(t, s)

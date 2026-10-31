@@ -13,6 +13,8 @@ import type {
   AgentDetail,
   AgentTrigger,
   ArchiveBatchItem,
+  AssessDiff,
+  AssessSnapshot,
   Asset,
   AssetInterceptRule,
   AssetInterceptRuleInput,
@@ -29,6 +31,7 @@ import type {
   CorrelationStatus,
   CoverageAssetRefs,
   CoverageGraphData,
+  CrownJewel,
   DailyTokenBucket,
   DeleteTaskOptions,
   DeleteTaskResult,
@@ -75,6 +78,7 @@ import type {
   NotificationMeta,
   PromptVar,
   PromptVersion,
+  RiskRanking,
   SastCorrelation,
   SastFinding,
   SastImportResult,
@@ -101,6 +105,8 @@ import type {
   TaskNode,
   TaskScopeRow,
   TaskTemplate,
+  TokenSaverConfig,
+  TokenSaverState,
   TokenTotal,
   TokenUsage,
   Tool,
@@ -112,6 +118,9 @@ import type {
   TrafficResp,
   UpdateCheck,
   UsageStats,
+  VulnComponent,
+  VulnFeedStatus,
+  VulnScanResult,
   WorkspaceFile,
   WorkspaceListing,
 } from "@/lib/types";
@@ -1088,6 +1097,35 @@ export const api = {
   // Global retry policy (count + interval for each of the five layers). All 0 = use the built-in defaults.
   llmRetryPolicy: () => get<LLMRetryPolicy>("/llm/retry-policy"),
   saveLLMRetryPolicy: (p: LLMRetryPolicy) => post<LLMRetryPolicy>("/llm/retry-policy", p),
+  tokenSaver: () => get<TokenSaverState>("/llm/token-saver"),
+  vulnStatus: () => get<{ feeds: VulnFeedStatus[]; sources: Record<string, string> }>("/vulnintel/status"),
+  vulnImportFeed: (feed: string, body: Blob | string) =>
+    http<{ feed: string; imported: number }>(`/vulnintel/feeds/${feed}`, { method: "POST", body }),
+  vulnFetchFeed: (feed: string, opts: { url?: string; ecosystem?: string } = {}) =>
+    post<{ feed: string; imported: number; source: string }>(`/vulnintel/fetch/${feed}`, opts),
+  vulnMatch: (components: VulnComponent[]) => post<VulnScanResult>("/vulnintel/match", { components }),
+  vulnScan: (dir: string) => post<VulnScanResult>("/vulnintel/scan", { dir }),
+  assessSnapshots: (task?: string) =>
+    get<{ snapshots: AssessSnapshot[] }>(`/assess/snapshots${task ? `?task_id=${encodeURIComponent(task)}` : ""}`).then(
+      (r) => r.snapshots,
+    ),
+  createSnapshot: (task: string | undefined, label: string) =>
+    post<AssessSnapshot>("/assess/snapshots", { task_id: task ? Number(task) : undefined, label }),
+  deleteSnapshot: (id: number) => del<{ deleted: boolean }>(`/assess/snapshots/${id}`),
+  assessDiff: (from: number, to?: number) => get<AssessDiff>(`/assess/diff?from=${from}${to ? `&to=${to}` : ""}`),
+  crownJewels: () => get<{ crown_jewels: CrownJewel[] }>("/risk/crown-jewels").then((r) => r.crown_jewels),
+  setCrownJewel: (assetId: number, label: string) =>
+    post<CrownJewel>("/risk/crown-jewels", { asset_id: assetId, label }),
+  deleteCrownJewel: (assetId: number) => del<{ deleted: boolean }>(`/risk/crown-jewels/${assetId}`),
+  riskFindings: (opts: { task?: string; blastHops?: number; jewelHops?: number } = {}) => {
+    const p = new URLSearchParams();
+    if (opts.task) p.set("task_id", opts.task);
+    if (opts.blastHops) p.set("blast_hops", String(opts.blastHops));
+    if (opts.jewelHops) p.set("jewel_hops", String(opts.jewelHops));
+    const qs = p.toString();
+    return get<RiskRanking>(`/risk/findings${qs ? `?${qs}` : ""}`);
+  },
+  saveTokenSaver: (c: TokenSaverConfig) => put<TokenSaverState>("/llm/token-saver", c),
   fetchLLMModels: (provider: string, base_url: string, api_key: string, proxy = "", profile_id?: number) =>
     post<{ ok: boolean; error?: string; models?: string[] }>("/llm/models", {
       provider,

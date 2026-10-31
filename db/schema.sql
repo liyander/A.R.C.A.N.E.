@@ -1481,3 +1481,54 @@ CREATE TABLE IF NOT EXISTS exploit_plans (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_exploit_plans_task ON exploit_plans(task_id, id DESC);
+
+-- Vulnerability intelligence. Imported public feeds used to map software
+-- components to known vulnerabilities and rank them: OSV advisories (affected
+-- package + version ranges), CISA KEV (exploited in the wild) and EPSS
+-- (exploitation probability). Feed freshness is kept in settings
+-- (vulnintel.<feed>.updated).
+CREATE TABLE IF NOT EXISTS vuln_advisories (
+    id           BIGSERIAL PRIMARY KEY,
+    advisory_id  TEXT NOT NULL,
+    ecosystem    TEXT NOT NULL DEFAULT '',
+    package_norm TEXT NOT NULL,                -- lowercased package name
+    data         JSONB NOT NULL,               -- vulnintel.Advisory
+    UNIQUE (advisory_id, ecosystem, package_norm)
+);
+CREATE INDEX IF NOT EXISTS idx_vuln_advisories_pkg ON vuln_advisories(package_norm);
+
+CREATE TABLE IF NOT EXISTS vuln_kev (
+    cve        TEXT PRIMARY KEY,
+    name       TEXT NOT NULL DEFAULT '',
+    date_added TEXT NOT NULL DEFAULT '',
+    ransomware BOOLEAN NOT NULL DEFAULT false
+);
+
+CREATE TABLE IF NOT EXISTS vuln_epss (
+    cve        TEXT PRIMARY KEY,
+    score      DOUBLE PRECISION NOT NULL,
+    percentile DOUBLE PRECISION NOT NULL DEFAULT 0
+);
+
+-- Risk prioritization. Crown jewels are business-critical assets; findings are
+-- ranked by severity, proximity to a crown jewel and blast radius over the
+-- asset graph inferred from shared attributes (package riskgraph).
+CREATE TABLE IF NOT EXISTS crown_jewels (
+    asset_id   BIGINT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
+    label      TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Continuous assessment. A snapshot freezes the open findings (runtime + static)
+-- of a task, or of everything, under keys that are stable across runs, so two
+-- snapshots — or a snapshot and the live state — can be diffed into new /
+-- fixed / unchanged (package assessdiff).
+CREATE TABLE IF NOT EXISTS assessment_snapshots (
+    id         BIGSERIAL PRIMARY KEY,
+    task_id    BIGINT REFERENCES tasks(id) ON DELETE CASCADE,
+    label      TEXT NOT NULL DEFAULT '',
+    counts     JSONB NOT NULL DEFAULT '{}',   -- severity -> count
+    items      JSONB NOT NULL DEFAULT '[]',   -- []assessdiff.Item
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_assessment_snapshots_task ON assessment_snapshots(task_id, id DESC);

@@ -31,6 +31,7 @@ import type { LLMPoolMember, LLMPoolStatus, LLMProfile, LLMRetryOverride } from 
 import { cn } from "@/lib/utils";
 
 import { ProfileRetryFields, RetryPolicyPanel, ZERO_OVERRIDE } from "./_components/retry";
+import { TokenSaverPanel } from "./_components/token-saver";
 
 // The thinking switch (thinking.type) and thinking effort (reasoning_effort) are two INDEPENDENT fields,
 // each set separately: some APIs have no thinking field and enable thinking through the effort parameter alone, so they are decoupled.
@@ -174,7 +175,9 @@ function PoolSheet({
           <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
             <div className="grid gap-0.5">
               <Label className="text-sm">Enable rotation</Label>
-              <p className="text-muted-foreground text-xs">Off by default. When off, only the active configuration is used, and a failure is final.</p>
+              <p className="text-muted-foreground text-xs">
+                Off by default. When off, only the active configuration is used, and a failure is final.
+              </p>
             </div>
             <Switch
               checked={enabled}
@@ -216,7 +219,8 @@ function PoolSheet({
                 </div>
                 {inChain.length < 2 && (
                   <p className="text-muted-foreground text-xs">
-                    Only {inChain.length} usable configuration(s), so rotation won't take effect. At least 2 configurations with an API key that participate in rotation are required.
+                    Only {inChain.length} usable configuration(s), so rotation won't take effect. At least 2
+                    configurations with an API key that participate in rotation are required.
                   </p>
                 )}
                 {chain.map((m) => {
@@ -244,7 +248,9 @@ function PoolSheet({
                         {excluded && <Badge variant="outline">Excluded from rotation</Badge>}
                         <div className="ml-auto flex items-center gap-2">
                           {m.state === "tripped" && m.cooldown_secs > 0 && (
-                            <span className="text-muted-foreground text-xs">Cooldown {cooldownText(m.cooldown_secs)}</span>
+                            <span className="text-muted-foreground text-xs">
+                              Cooldown {cooldownText(m.cooldown_secs)}
+                            </span>
                           )}
                           {m.state === "degraded" && (
                             <span className="text-muted-foreground text-xs">{m.fails} consecutive failures</span>
@@ -449,7 +455,10 @@ function ProfileSheet({
         retry,
       });
       if (isNew) toast.success(`Created: ${name.trim()} (click "Activate" on its card to use it)`);
-      else toast.success(profile?.is_default ? "Saved. The active configuration takes effect immediately, no restart needed" : "Saved");
+      else
+        toast.success(
+          profile?.is_default ? "Saved. The active configuration takes effect immediately, no restart needed" : "Saved",
+        );
       onSaved(String(id));
       onOpenChange(false);
     } catch (e) {
@@ -632,8 +641,8 @@ function ProfileSheet({
             </div>
           </div>
           <p className="-mt-2 text-muted-foreground text-xs">
-            Rate limit 0 = unlimited, shared by all agents. Context window is in K (thousand tokens); 0 = default
-            200K, max 1000 (i.e. 1M). Setting it too high keeps compaction from triggering.
+            Rate limit 0 = unlimited, shared by all agents. Context window is in K (thousand tokens); 0 = default 200K,
+            max 1000 (i.e. 1M). Setting it too high keeps compaction from triggering.
           </p>
 
           <div className="grid gap-3 rounded-lg border p-3">
@@ -669,10 +678,9 @@ function ProfileSheet({
               <div className="grid gap-0.5">
                 <Label className="text-sm">Streaming output · streaming</Label>
                 <p className="text-muted-foreground text-xs">
-                  On (default) uses streaming SSE, with live progress and live token counts while running. Off uses
-                  true non-streaming (stream:false, the full response returned at once), which works around some
-                  gateways with poor SSE implementations (empty frames / dropped thinking frames) at the cost of live
-                  progress.
+                  On (default) uses streaming SSE, with live progress and live token counts while running. Off uses true
+                  non-streaming (stream:false, the full response returned at once), which works around some gateways
+                  with poor SSE implementations (empty frames / dropped thinking frames) at the cost of live progress.
                 </p>
               </div>
               <Switch checked={streaming} onCheckedChange={setStreaming} aria-label="Streaming output" />
@@ -686,10 +694,10 @@ function ProfileSheet({
                   Output limit · max tokens
                 </Label>
                 <p className="text-muted-foreground text-xs">
-                  The maximum tokens generated per reply, sent with every request. 0 (default) = don't send the
-                  field and use the server default. This is different from "Context window" above, which is the
-                  model's total capacity and is only used locally to compute the compaction threshold. Setting it too
-                  low can cut reasoning models off while thinking, before they produce any answer.
+                  The maximum tokens generated per reply, sent with every request. 0 (default) = don't send the field
+                  and use the server default. This is different from "Context window" above, which is the model's total
+                  capacity and is only used locally to compute the compaction threshold. Setting it too low can cut
+                  reasoning models off while thinking, before they produce any answer.
                 </p>
               </div>
               <Input
@@ -753,8 +761,8 @@ function ProfileSheet({
                 <Label className="text-sm">Thinking effort · reasoning_effort</Label>
                 <p className="text-muted-foreground text-xs">
                   A separate effort level (OpenAI reasoning_effort / Anthropic output_config.effort). Some APIs have no
-                  thinking field and enable thinking through effort alone, so it can be set without sending the
-                  thinking switch.
+                  thinking field and enable thinking through effort alone, so it can be set without sending the thinking
+                  switch.
                 </p>
               </div>
               <Select value={effort} onValueChange={setEffort}>
@@ -889,6 +897,7 @@ export default function LLMPage() {
         <TabsList>
           <TabsTrigger value="profiles">Model configurations</TabsTrigger>
           <TabsTrigger value="retry">Retry and backoff</TabsTrigger>
+          <TabsTrigger value="tokens">Token saver</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profiles" className="mt-4">
@@ -947,7 +956,11 @@ export default function LLMPage() {
                       {/* The two rotation fields only matter while rotation is on, so they take no space when it is off */}
                       {poolOn &&
                         !p.is_default &&
-                        (p.pool_exclude ? <span>Excluded from rotation</span> : <span>Priority {p.priority ?? 0}</span>)}
+                        (p.pool_exclude ? (
+                          <span>Excluded from rotation</span>
+                        ) : (
+                          <span>Priority {p.priority ?? 0}</span>
+                        ))}
                     </div>
 
                     <div className="mt-1 flex gap-2">
@@ -989,6 +1002,10 @@ export default function LLMPage() {
 
         <TabsContent value="retry" className="mt-4">
           <RetryPolicyPanel />
+        </TabsContent>
+
+        <TabsContent value="tokens" className="mt-4">
+          <TokenSaverPanel />
         </TabsContent>
       </Tabs>
 

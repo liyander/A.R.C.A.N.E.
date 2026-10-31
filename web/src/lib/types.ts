@@ -1774,3 +1774,129 @@ export interface ExploitPlanInput {
   relro?: string;
   enrich?: boolean;
 }
+
+// --- Token saver ---
+
+export type TokenSaverLevel = "off" | "lite" | "full";
+
+export interface TokenSaverConfig {
+  enabled: boolean;
+  level: TokenSaverLevel;
+  compress_tool_results: boolean;
+  max_tool_result_chars: number;
+}
+
+export interface TokenSaverState {
+  config: TokenSaverConfig;
+  stats: {
+    calls: number;
+    tool_results_touched: number;
+    tool_chars_seen: number;
+    chars_saved: number;
+    estimated_tokens_saved: number;
+  };
+  directives: Record<string, string>;
+}
+
+// --- Vulnerability intelligence ---
+
+export type VulnPriority = "act_now" | "high" | "medium" | "low";
+
+export interface VulnComponent {
+  name: string;
+  version: string;
+  ecosystem?: string;
+  source?: string;
+}
+
+export interface VulnAdvisory {
+  id: string;
+  cves: string[];
+  summary: string;
+  severity: string;
+  cvss: number;
+  ecosystem: string;
+  package: string;
+}
+
+export interface VulnMatch {
+  component: VulnComponent;
+  advisory: VulnAdvisory;
+  kev?: { cve: string; name: string; date_added: string; ransomware: boolean };
+  epss?: number;
+  epss_percentile?: number;
+  priority: VulnPriority;
+  score: number;
+  fixed_in: string;
+  reasons: string[];
+}
+
+export interface VulnFeedStatus {
+  feed: "osv" | "kev" | "epss";
+  count: number;
+  updated: string;
+}
+
+export interface VulnScanResult {
+  manifests?: number;
+  components?: VulnComponent[];
+  matches: VulnMatch[];
+  summary: Record<VulnPriority, number>;
+}
+
+// --- Risk prioritization ---
+
+export interface CrownJewel {
+  asset_id: number;
+  label: string;
+  type: string;
+  display: string;
+  created_at: string;
+}
+
+export interface RiskHop {
+  id: number;
+  type: string;
+  label: string;
+}
+
+export interface RankedFinding {
+  finding: { id: number; task_id: number | null; name: string; severity: string; status: string; asset_ids: number[] };
+  score: number;
+  blast_radius: number;
+  jewel_hops: number;
+  jewel?: RiskHop;
+  path?: RiskHop[];
+  reasons: string[];
+}
+
+export interface RiskRanking {
+  findings: RankedFinding[];
+  graph: { assets: number; edges: number; crown_jewels: number };
+}
+
+// --- Continuous assessment ---
+
+export interface AssessItem {
+  key: string;
+  kind: "finding" | "static";
+  ref: number;
+  title: string;
+  severity: string;
+  status: string;
+}
+
+export interface AssessSnapshot {
+  id: number;
+  task_id: number | null;
+  label: string;
+  counts: Record<string, number>;
+  total: number;
+  created_at: string;
+}
+
+export interface AssessDiff {
+  from: number;
+  to: string;
+  diff: { new: AssessItem[]; fixed: AssessItem[]; unchanged: AssessItem[]; counts: Record<string, number> };
+}
