@@ -13,10 +13,14 @@ export const THEME_PRESET_OPTIONS = [
     label: "Arcane",
     value: "default",
     primary: {
-      light: "oklch(0.42 0.085 190)",
-      dark: "oklch(0.78 0.11 185)",
+      light: "#3744b8",
+      dark: "#aab5ff",
     },
   },
+  { label: "Evergreen", value: "evergreen", primary: { light: "#176344", dark: "#77dfae" } },
+  { label: "Ember", value: "ember", primary: { light: "#a44722", dark: "#ffae79" } },
+  { label: "Lagoon", value: "lagoon", primary: { light: "#12658c", dark: "#72c9f6" } },
+  { label: "Graphite", value: "graphite", primary: { light: "#3d4856", dark: "#d0d8e2" } },
 ] as const;
 
 export const THEME_PRESET_VALUES = THEME_PRESET_OPTIONS.map((p) => p.value);

@@ -37,7 +37,7 @@ export default function AssetSyncPage() {
   return (
     <div className="p-4 md:p-6">
       <div className="mb-4">
-        <h1 className="font-semibold text-xl">Asset sync</h1>
+        <h1 className="page-title">Asset sync</h1>
         <p className="text-muted-foreground text-sm">Sync assets from external data sources into the inventory</p>
       </div>
       <Tabs defaultValue="scopesentry">

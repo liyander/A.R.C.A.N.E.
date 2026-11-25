@@ -99,21 +99,23 @@ export function LayoutControls() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="icon" variant="ghost">
-          <Settings />
+        <Button size="icon" variant="ghost" aria-label="Appearance and layout preferences">
+          <Settings aria-hidden="true" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end">
+      <PopoverContent align="end" className="max-h-(--radix-popover-content-available-height) overflow-y-auto">
         <div className="flex flex-col gap-5">
           <div className="space-y-1.5">
             <h4 className="font-medium text-sm leading-none">Preferences</h4>
-            <p className="text-muted-foreground text-xs">Customize your dashboard layout preferences.</p>
+            <p className="text-muted-foreground text-xs">Customize your theme, font, and workspace layout.</p>
           </div>
           <div className="space-y-3 **:data-[slot=toggle-group]:w-full **:data-[slot=toggle-group-item]:flex-1 **:data-[slot=toggle-group-item]:text-xs">
             <div className="space-y-1">
-              <Label className="font-medium text-xs">Theme Preset</Label>
+              <Label htmlFor="appearance-theme" className="font-medium text-xs">
+                Theme palette
+              </Label>
               <Select value={themePreset} onValueChange={onThemePresetChange}>
-                <SelectTrigger size="sm" className="w-full text-xs">
+                <SelectTrigger id="appearance-theme" size="sm" className="w-full text-xs">
                   <SelectValue placeholder="Preset" />
                 </SelectTrigger>
                 <SelectContent>
@@ -121,7 +123,8 @@ export function LayoutControls() {
                     {THEME_PRESET_OPTIONS.map((preset) => (
                       <SelectItem key={preset.value} className="text-xs" value={preset.value}>
                         <span
-                          className="size-2.5 rounded-full"
+                          aria-hidden="true"
+                          className="size-2.5 shrink-0 rounded-full"
                           style={{
                             backgroundColor:
                               (resolvedThemeMode ?? "light") === "dark" ? preset.primary.dark : preset.primary.light,

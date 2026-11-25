@@ -93,7 +93,7 @@ On first run it:
 
 - builds the web console and `artex.exe` if `artex.exe` is missing (needs [Go](https://go.dev/dl/) and [Node.js](https://nodejs.org/); install with `winget install GoLang.Go` and `winget install OpenJS.NodeJS.LTS`);
 - downloads a portable PostgreSQL 16 into `.arcane\` and creates a private database with a random password (skipped when `ARTEX_PG_DSN` is set, so you can use your own PostgreSQL);
-- starts the console and opens <http://127.0.0.1:8787>.
+- starts the console and opens <http://127.0.0.1:2705>.
 
 Closing the window or pressing Ctrl+C stops the app and the bundled database. Extra arguments are passed through, e.g. `run-arcane-windows.bat -addr 127.0.0.1:9000`. On first visit go to `/setup` to set the operator password; the username is always `ARTEX`.
 
@@ -140,7 +140,7 @@ The script will: detect / install Docker automatically → let you choose **① 
 - **① All Docker**: enter a Postgres password (press Enter for a random one) → writes `.env` automatically → `docker compose up -d`.
 - **② Local run**: choose the database (connect to an existing one / start one with Docker) → generates `config.json` → builds the embedded single binary with `go` → starts it.
 
-When it is installed, open **<http://localhost:8787>** (on first visit go to `/setup` to set the administrator password).
+When it is installed, open **<http://localhost:2705>** (on first visit go to `/setup` to set the administrator password).
 
 ### Option 2: Docker Compose (manual)
 
@@ -149,7 +149,7 @@ git clone https://github.com/liyander/ARTEX.git
 cd ARTEX
 cp .env.example .env          # fill in POSTGRES_PASSWORD, optionally ANTHROPIC_API_KEY
 docker compose up -d          # pulls the mianhuatang11/artex image + postgres
-# → http://localhost:8787
+# → http://localhost:2705
 ```
 
 > The original image source `autumn27/artex` has been removed from Docker Hub, and the image is now self-maintained by this repository as **`mianhuatang11/artex`**.  
@@ -169,7 +169,7 @@ Download the zip for your platform from this repository's [Releases](https://git
 
 ```bash
 cp config.example.json config.json   # fill in the database connection
-./start.sh                           # → http://localhost:8787
+./start.sh                           # → http://localhost:2705
 ```
 
 > Start it with `start.sh` / `start.bat` rather than running `./artex` directly. It is a supervisor script: after the program exits it decides from the exit code whether to start it again, and **the [one-click update](#option-1-one-click-update-on-the-page-recommended) on the page relies on it to complete the swap**. When running `./artex` directly, it will not be restarted after the update.  
@@ -291,11 +291,11 @@ Optional: `ARTEX_LLM_PROVIDER` / `ARTEX_LLM_MODEL` / `ARTEX_LLM_BASE_URL` / `ART
 
 **Concurrency**: the number of work agents per task is configured in "System settings" (default 3).
 
-**Common flags**: `./start.sh -addr 127.0.0.1:8787 -proxy 127.0.0.1:8788` (`-addr` frontend+API, `-proxy` traffic recording proxy). The start script passes the arguments through to `artex` as-is.
+**Common flags**: `./start.sh -addr 127.0.0.1:2705 -proxy 127.0.0.1:8788` (`-addr` frontend+API, `-proxy` traffic recording proxy). The start script passes the arguments through to `artex` as-is.
 
 ### Authentication and access control
 
-- The admin port is for local access only by default: the single binary listens on `127.0.0.1:8787` by default, and Docker Compose also publishes the port only on that address of the host. For remote access use an SSH tunnel, a VPN, or a controlled HTTPS reverse proxy; existing deployments must update the Compose port mapping accordingly.
+- The admin port is for local access only by default: the single binary listens on `127.0.0.1:2705` by default, and Docker Compose also publishes the port only on that address of the host. For remote access use an SSH tunnel, a VPN, or a controlled HTTPS reverse proxy; existing deployments must update the Compose port mapping accordingly.
 - After upgrading to v0.3.17 you need to log in again. After changing the password or using the password reset script, all old login credentials become invalid, and activity streams that are already open are disconnected. A cross-instance or script reset takes effect at the next verification of the activity stream (about 2 seconds).
 - Authentication requests are limited to 10 per minute per direct source and 60 per minute per service instance, with at most 4 password-handling requests at the same time. The authentication body is limited to 4 KiB and must be read within 5 seconds; on timeout the connection is closed and the quota released. Exceeding a limit returns `429` and `Retry-After`. Client-supplied forwarding address headers are not trusted by default; users behind a reverse proxy share the proxy source's limit.
 - An account is locked for 15 minutes after 5 cumulative failures within 15 minutes. The state is kept in PostgreSQL, so a restart or switching service instances cannot clear the lock; a successful login or a password change through a logged-in session resets the failure count. When an account is locked you can wait for it to expire, or have the host administrator recover it with `reset-password.sh`.
@@ -303,7 +303,7 @@ Optional: `ARTEX_LLM_PROVIDER` / `ARTEX_LLM_MODEL` / `ARTEX_LLM_BASE_URL` / `ART
 
 ### Reverse proxy deployment (HTTPS / only open 443)
 
-The frontend and the API/SSE are both served by the same backend port (default `:8787`), and the live activity stream uses a **same-origin** address by default, so **there is no need to configure `NEXT_PUBLIC_SSE_BASE`**: open only 443 to the public and keep 8787 on the internal network.
+The frontend and the API/SSE are both served by the same backend port (default `:2705`), and the live activity stream uses a **same-origin** address by default, so **there is no need to configure `NEXT_PUBLIC_SSE_BASE`**: open only 443 to the public and keep 2705 on the internal network.
 
 SSE is a long-lived connection with continuous pushing, so the reverse proxy **must disable buffering**, otherwise the browser connects but receives no events (the activity stream keeps spinning). Nginx example:
 
@@ -314,7 +314,7 @@ server {
     # ssl_certificate / ssl_certificate_key ...
 
     location / {
-        proxy_pass http://127.0.0.1:8787;
+        proxy_pass http://127.0.0.1:2705;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto $scheme;
 
@@ -342,25 +342,20 @@ Click "Retest" in the action area of each row of the finding list, or "Start ret
 
 On its first start the new backend presets an editable "Finding retest" (`retester`) Agent, whose prompt, LLM, run budget and tools can be configured in Agent management. It uses its bound LLM by default, and the globally active configuration if none is bound. When a retest session completes successfully with the conclusion "Fixed", the system changes the finding's handling status to "Fixed" automatically; while running, or on failure, stop or any other conclusion, the original status is kept. The original evidence and report are always kept. You can also pick "Fixed" manually in the status dropdown. When the same finding is already being retested, the existing session is reused, and after a stop, a failure or a service restart a retest can be started again.
 
-In this version the history is viewed through the finding details and sessions; it is not yet included in finding report exports or task archive packages, and traffic packets are not linked automatically. Demo mode only generates clearly labeled mock records and does not request real targets.
+In this version the history is viewed through the finding details and sessions; it is not yet included in finding report exports or task archive packages, and traffic packets are not linked automatically.
 
 ### Local run and tests
 
 ```bash
-./dev.sh    # backend (:8787) + traffic proxy (:8788) + frontend next dev (:5173) → http://localhost:5173
+./dev.sh    # backend (:2705) + traffic proxy (:8788) + frontend next dev (:5173) → http://localhost:5173
 ```
 
 - Backend: `go run ./cmd/artex` (without `-tags embedui` the frontend is not embedded)
 - Frontend: `cd web && npm run dev` (`/api` is reverse-proxied to the backend, with hot reload)
 - Tests: `go test ./...`
 - Web checks: `cd web && npx tsc --noEmit && npx biome check src`
-- Design system: tokens (colours, radii, shadows, fonts) live in `web/src/app/globals.css`; the logo is `web/src/components/arcane-logo.tsx` (`web/public/logo.svg` for static use). Keep teal for interactive state only and use the severity colours for findings.
-- Mock preview (no backend): `cd web && NEXT_PUBLIC_MOCK=1 npm run dev`
-- Redeploying the online demo (Cloudflare Pages, static export + mock data):
-  ```bash
-  cd web && NEXT_PUBLIC_MOCK=1 npm run build:static
-  CLOUDFLARE_API_TOKEN=<token> npx wrangler pages deploy out --project-name=artex-demo --branch=main
-  ```
+- Design system: tokens (colours, radii, shadows, fonts) live in `web/src/app/globals.css`. The logo is `web/src/components/arcane-logo.tsx` (`web/public/logo.svg` for static use). Use the accent for interactive controls and the severity colours for findings.
+- The frontend displays data from the configured backend.
 
 ---
 

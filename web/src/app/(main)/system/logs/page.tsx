@@ -4,19 +4,8 @@ import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { sseUrl } from "@/lib/api";
-import { MOCK } from "@/lib/mock/enabled";
 import type { LogLine } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-// Mock demo: no backend SSE, so seed a few sample log lines.
-const MOCK_LOGS: LogLine[] = [
-  { seq: 1, ts: "2026-07-26T03:55:00Z", level: "info", tag: "engine", text: "A.R.C.A.N.E. v0.1.0 backend listening on :8787 (workers=3)" },
-  { seq: 2, ts: "2026-07-26T03:55:01Z", level: "info", tag: "config", text: "LLM configured from DB: anthropic / claude-opus-4-8" },
-  { seq: 3, ts: "2026-07-26T03:56:10Z", level: "info", tag: "planner", text: "task t-acme-web: planning round 3, generated intent i-4" },
-  { seq: 4, ts: "2026-07-26T03:57:00Z", level: "warn", tag: "guard", text: "block bash: target out of bounds: out.evil.example is not in scope" },
-  { seq: 5, ts: "2026-07-26T03:57:30Z", level: "info", tag: "work#1", text: "report_finding: Default Credentials (high) saved" },
-  { seq: 6, ts: "2026-07-26T03:58:20Z", level: "error", tag: "work#3", text: "intercept: mysqldump matched a destructive rule, awaiting manual approval" },
-];
 
 const levelTone: Record<LogLine["level"], string> = {
   info: "text-foreground/80",
@@ -39,10 +28,12 @@ function fmtTime(ts: string) {
 export default function LogsPage() {
   const [lines, setLines] = React.useState<LogLine[]>([]);
   const [q, setQ] = React.useState("");
+  const deferredQuery = React.useDeferredValue(q);
   const [level, setLevel] = React.useState<"all" | LogLine["level"]>("all");
   const [paused, setPaused] = React.useState(false);
   const [loadingHistory, setLoadingHistory] = React.useState(false);
   const [hasMore, setHasMore] = React.useState(false);
+  const [connection, setConnection] = React.useState<"connecting" | "live" | "reconnecting">("connecting");
   const bottom = React.useRef<HTMLDivElement>(null);
   const stick = React.useRef(true);
   const pausedRef = React.useRef(false);
@@ -60,21 +51,43 @@ export default function LogsPage() {
   // Live tail via SSE. on connect, replays whatever is in the ring (includes
   // DB-restored history from the last 100 rows written before restart).
   React.useEffect(() => {
-    if (MOCK) {
-      setLines(MOCK_LOGS);
-      return;
-    }
     const es = new EventSource(sseUrl("/api/logs/stream?since=0"));
+    let batch: LogLine[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function flush() {
+      timer = undefined;
+      const incoming = batch;
+      batch = [];
+      setLines((previous) => {
+        const seen = new Set(previous.map((line) => line.seq));
+        const unique = incoming.filter((line) => {
+          if (seen.has(line.seq)) return false;
+          seen.add(line.seq);
+          return true;
+        });
+        return unique.length ? [...previous, ...unique].slice(-3000) : previous;
+      });
+    }
+    es.onopen = () => setConnection("live");
+    es.onerror = () => setConnection("reconnecting");
     es.onmessage = (e) => {
       if (pausedRef.current) return;
       try {
-        const l = JSON.parse(e.data) as LogLine;
-        setLines((prev) => (prev.some((x) => x.seq === l.seq) ? prev : [...prev, l].slice(-3000)));
+        batch.push(JSON.parse(e.data) as LogLine);
+        if (batch.length >= 3000) {
+          clearTimeout(timer);
+          flush();
+        } else {
+          timer ??= setTimeout(flush, 32);
+        }
       } catch {
         /* ignore malformed frame */
       }
     };
-    return () => es.close();
+    return () => {
+      clearTimeout(timer);
+      es.close();
+    };
   }, []);
 
   // Mark "has more" once we have any db_id in view.
@@ -89,7 +102,7 @@ export default function LogsPage() {
       const params = minDbId > 0 ? `?before=${minDbId}&limit=200` : `?limit=200`;
       const res = await fetch(`/api/logs/history${params}`);
       if (!res.ok) return;
-      const data = await res.json() as { items: LogLine[]; has_more: boolean };
+      const data = (await res.json()) as { items: LogLine[]; has_more: boolean };
       if (data.items?.length) {
         // Assign synthetic seq numbers below current minimum to keep dedup working.
         setLines((prev) => {
@@ -117,13 +130,13 @@ export default function LogsPage() {
   }
 
   const filtered = React.useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = deferredQuery.trim().toLowerCase();
     return lines.filter(
       (l) =>
         (level === "all" || l.level === level) &&
         (!needle || l.text.toLowerCase().includes(needle) || l.tag.toLowerCase().includes(needle)),
     );
-  }, [lines, q, level]);
+  }, [lines, deferredQuery, level]);
 
   React.useEffect(() => {
     if (stick.current && !paused) bottom.current?.scrollIntoView();
@@ -141,14 +154,26 @@ export default function LogsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">System logs</h1>
-        <p className="text-muted-foreground text-sm">Live backend log stream (planner / worker / database / traffic …)</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="page-title">System logs</h1>
+          <p className="text-sm text-muted-foreground">Backend activity and service errors</p>
+        </div>
+        <span role="status" className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">
+          {paused
+            ? "Paused"
+            : connection === "live"
+              ? "Connected"
+              : connection === "connecting"
+                ? "Connecting…"
+                : "Reconnecting…"}
+        </span>
       </div>
       <div className="flex flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Input
             placeholder="Filter (text / tag)…"
+            aria-label="Filter logs"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="h-8 max-w-xs"
@@ -161,6 +186,7 @@ export default function LogsPage() {
                 variant={level === lv ? "default" : "outline"}
                 className="h-8"
                 onClick={() => setLevel(lv)}
+                aria-pressed={level === lv}
               >
                 {lv === "all" ? "All" : lv}
               </Button>
@@ -172,14 +198,13 @@ export default function LogsPage() {
             className="h-8"
             onClick={() => setPaused((p) => !p)}
           >
-            {paused ? "Paused" : "Pause"}
+            {paused ? "Resume" : "Pause"}
           </Button>
           <Button size="sm" variant="outline" className="h-8" onClick={() => setLines([])}>
-            Clear
+            Clear view
           </Button>
           <span className="ml-auto text-xs text-muted-foreground">
-            {counts.total} lines ·{" "}
-            <span className="text-amber-600 dark:text-amber-400">{counts.warn} warnings</span> ·{" "}
+            {counts.total} lines · <span className="text-amber-600 dark:text-amber-400">{counts.warn} warnings</span> ·{" "}
             <span className="text-red-600 dark:text-red-400">{counts.error} errors</span>
           </span>
         </div>
@@ -189,7 +214,7 @@ export default function LogsPage() {
             const el = e.currentTarget;
             stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
           }}
-          className="h-[calc(100vh-14rem)] overflow-auto rounded-lg border bg-card p-2 font-mono text-xs leading-relaxed"
+          className="h-[calc(100svh-15rem)] min-h-40 overflow-auto rounded-xl border bg-card p-2 font-mono text-xs leading-relaxed"
         >
           {hasMore && (
             <div className="flex justify-center py-2">
@@ -205,21 +230,31 @@ export default function LogsPage() {
             </div>
           )}
           {filtered.length === 0 ? (
-            <p className="py-10 text-center text-muted-foreground">No logs yet.</p>
+            <p className="py-10 text-center text-muted-foreground">
+              {lines.length ? "No logs match these filters." : "No logs received."}
+            </p>
           ) : (
             filtered.map((l) => {
               const body =
-                l.tag && l.text.startsWith("[" + l.tag + "]")
-                  ? l.text.slice(l.tag.length + 2).trimStart()
-                  : l.text;
+                l.tag && l.text.startsWith("[" + l.tag + "]") ? l.text.slice(l.tag.length + 2).trimStart() : l.text;
               return (
-                <div key={l.seq} className="flex items-start gap-2 px-1 py-0.5 hover:bg-muted/40">
+                <div
+                  key={l.seq}
+                  className="flex flex-wrap items-start gap-x-2 gap-y-0.5 border-b px-2 py-1.5 last:border-0 hover:bg-muted/40 sm:flex-nowrap"
+                >
                   <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", levelDot[l.level])} />
                   <span className="shrink-0 tabular-nums text-muted-foreground">{fmtTime(l.ts)}</span>
                   {l.tag && (
                     <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-foreground/70">{l.tag}</span>
                   )}
-                  <span className={cn("min-w-0 whitespace-pre-wrap break-words", levelTone[l.level])}>{body}</span>
+                  <span
+                    className={cn(
+                      "min-w-0 basis-full whitespace-pre-wrap wrap-anywhere sm:basis-auto",
+                      levelTone[l.level],
+                    )}
+                  >
+                    {body}
+                  </span>
                 </div>
               );
             })

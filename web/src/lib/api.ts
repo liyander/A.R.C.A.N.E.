@@ -3,9 +3,9 @@
 // a few fields the backend serializes differently (e.g. created_at as a unix int)
 // are passed through and formatted at the call site.
 
+import { auth } from "@/lib/auth";
 import type { ChatMention } from "@/lib/chat-mentions";
-import { MOCK } from "@/lib/mock/enabled";
-import { mockHandle } from "@/lib/mock/handler";
+import { http, post } from "@/lib/http";
 import type {
   ActiveFindingRetest,
   Activity,
@@ -113,44 +113,7 @@ import type {
 } from "@/lib/types";
 
 function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("artex_token");
-}
-
-export async function http<T>(path: string, init?: RequestInit): Promise<T> {
-  if (MOCK) return mockHandle<T>(init?.method ?? "GET", path, init?.body ?? null);
-  const token = getToken();
-  const r = await fetch(`/api${path}`, {
-    ...init,
-    headers: {
-      ...(init?.body ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init?.headers as Record<string, string> | undefined),
-    },
-  });
-  if (r.status === 401) {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("artex_token");
-      document.cookie = "artex_token=; path=/; max-age=0";
-      window.location.href = "/login";
-    }
-    throw new Error("Unauthorized");
-  }
-  if (!r.ok) {
-    const fallback = `${init?.method ?? "GET"} ${path}: ${r.status}`;
-    let message = fallback;
-    try {
-      const payload = (await r.json()) as { error?: unknown };
-      if (typeof payload.error === "string" && payload.error.trim()) {
-        message = payload.error.trim();
-      }
-    } catch {
-      // Keep the status-based fallback for empty or non-JSON error responses.
-    }
-    throw new Error(message);
-  }
-  if (r.status === 204) return undefined as T;
-  return r.json();
+  return auth.getToken();
 }
 
 // sseUrl builds a URL for Server-Sent Events streams.
@@ -159,44 +122,21 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
 // SSE streams on the same port, so we default to a same-origin (relative) URL.
 // This is what makes reverse-proxy deploys work: a page loaded from
 // https://<domain>/ connects to https://<domain>/api/..., which the proxy forwards
-// to the backend — no need to expose :8787 publicly. Hardcoding :8787 here used to
-// break exactly that (https://<domain>:8787/... is unreachable when only 443 is open).
+// to the backend — no need to expose :2705 publicly. Hardcoding :2705 here used to
+// break exactly that (https://<domain>:2705/... is unreachable when only 443 is open).
 //
 // Dev (next dev): SSE must NOT go through the Next.js `/api` rewrite — that proxy
 // buffers the streamed response, so event frames never reach the browser (the
 // EventSource opens but receives 0 messages). So in dev only we connect straight
-// to the Go backend on :8787, whose CORS is open.
+// to the Go backend on :2705, whose CORS is open.
 //
 // Override either default with NEXT_PUBLIC_SSE_BASE (set it to "" to force same-origin).
 // Token is appended as ?token= because SSE can't carry cookies cross-origin.
-// mockReport returns a canned Markdown report for the demo.
-function mockReport(_task?: string): string {
-  return `# A.R.C.A.N.E. Penetration Test Report — Acme Corp
-
-## Overview
-- Scope: acme.com (including the www / admin / api / shop / vpn subdomains)
-- Confirmed findings: 6 (3 high · 3 medium · 2 low)
-- Engine mode: exploring
-
-## Key findings
-1. **[High] Default admin password** admin.acme.com admin/admin123 → full takeover of the admin panel.
-2. **[High] SQL injection** www.acme.com/search?q= → can read the acme_prod database.
-3. **[High] IDOR** api.acme.com/v1/orders?id= → can read other users' orders (including phone numbers/addresses).
-4. **[Medium] Reflected XSS**, **exposed .git source**, **no login rate limiting**.
-
-## Recommendations
-- Force an admin password change, enable MFA, and ban default passwords.
-- Use parameterized queries and output encoding for the search endpoint.
-- Add object-level authorization checks to the API (IDOR) and rotate to a strong JWT secret.
-
-> (demo) This report is generated from mock data for UI demonstration only.`;
-}
-
 export function sseUrl(path: string): string {
   const base =
     process.env.NEXT_PUBLIC_SSE_BASE ??
     (process.env.NODE_ENV !== "production" && typeof window !== "undefined"
-      ? `${window.location.protocol}//${window.location.hostname}:8787`
+      ? `${window.location.protocol}//${window.location.hostname}:2705`
       : "");
   const token = getToken();
   const sep = path.includes("?") ? "&" : "?";
@@ -204,8 +144,6 @@ export function sseUrl(path: string): string {
 }
 
 const get = <T>(p: string) => http<T>(p);
-const post = <T>(p: string, body?: unknown) =>
-  http<T>(p, { method: "POST", body: body ? JSON.stringify(body) : undefined });
 const put = <T>(p: string, body?: unknown) =>
   http<T>(p, { method: "PUT", body: body ? JSON.stringify(body) : undefined });
 const patch = <T>(p: string, body?: unknown) =>
@@ -241,13 +179,6 @@ function interceptPageQuery(page: number, size: number, filter: InterceptApprova
 export const api = {
   // Backend app version (injected via ldflags at release; defaults to "dev").
   health: () => get<{ ok: boolean; service: string; version: string }>("/health"),
-
-  // ---- auth ----
-  authStatus: () => get<{ initialized: boolean }>("/auth/status"),
-  login: (username: string, password: string) => post<{ token: string }>("/auth/login", { username, password }),
-  initPassword: (password: string) => post<{ token: string }>("/auth/init", { password }),
-  changePassword: (oldPassword: string, newPassword: string) =>
-    post<{ ok: boolean }>("/auth/change-password", { old_password: oldPassword, new_password: newPassword }),
 
   // ---- tasks ----
   tasks: () =>
@@ -445,7 +376,6 @@ export const api = {
   workspaceMkdir: (path: string) => post<{ ok: boolean; path: string }>(`/workspace/mkdir`, { path }),
   workspaceDelete: (path: string) => del<{ ok: boolean }>(`/workspace/delete?path=${encodeURIComponent(path)}`),
   workspaceUpload: async (dir: string, files: File[]) => {
-    if (MOCK) return { uploaded: files.length };
     const fd = new FormData();
     for (const f of files) fd.append("file", f);
     const token = getToken();
@@ -458,17 +388,12 @@ export const api = {
     return r.json() as Promise<{ uploaded: number }>;
   },
   workspaceDownload: async (path: string) => {
-    let blob: Blob;
-    if (MOCK) {
-      blob = new Blob([`(demo) Sample download content for ${path}.`], { type: "text/plain" });
-    } else {
-      const token = getToken();
-      const r = await fetch(`/api/workspace/download?path=${encodeURIComponent(path)}`, {
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      });
-      if (!r.ok) throw new Error(`Download failed: ${r.status}`);
-      blob = await r.blob();
-    }
+    const token = getToken();
+    const r = await fetch(`/api/workspace/download?path=${encodeURIComponent(path)}`, {
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    if (!r.ok) throw new Error(`Download failed: ${r.status}`);
+    const blob = await r.blob();
     const objUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objUrl;
@@ -936,7 +861,6 @@ export const api = {
   },
   notifyRetryDelivery: (id: number) => post<{ ok: boolean }>(`/notify/deliveries/${id}/retry`),
   report: async (task?: string) => {
-    if (MOCK) return mockReport(task);
     const token = getToken();
     const r = await fetch(`/api/report${tq(task)}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -954,15 +878,6 @@ export const api = {
   chatStatus: (taskId: string) => get<{ running: boolean }>(`/tasks/${taskId}/chat/status`),
   // Option 1, file upload: saved to the conversation/task working directory uploads/, returning a relative path the agent can Read.
   chatUpload: async (scope: "task" | "session" | "staging", id: string, files: File[]) => {
-    if (MOCK)
-      return {
-        attachments: files.map((f) => ({
-          name: f.name,
-          path: `uploads/${f.name}`,
-          size: f.size,
-          abs: `/mock/${f.name}`,
-        })),
-      };
     const fd = new FormData();
     for (const f of files) fd.append("file", f);
     const token = getToken();
@@ -1222,7 +1137,6 @@ export const api = {
   // uploadSkill installs a skill from a .zip (multipart). Surfaces the backend
   // error text (e.g. already exists / missing SKILL.md) so the UI can show a precise message.
   uploadSkill: async (file: File, overwrite = false): Promise<{ name: string; files: number }> => {
-    if (MOCK) return { name: file.name.replace(/\.zip$/i, ""), files: 1 };
     const fd = new FormData();
     fd.append("file", file);
     const token = getToken();
@@ -1313,7 +1227,6 @@ export const api = {
 
   // ---- intercept tool-config (global tool intercept scope) ----
   interceptGetToolConfig: async (): Promise<{ enabled_tools: string[] }> => {
-    if (MOCK) return { enabled_tools: ["bash"] };
     const token = getToken();
     const r = await fetch("/api/intercept/tool-config", {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -1322,7 +1235,6 @@ export const api = {
     return r.json();
   },
   interceptSetToolConfig: async (enabledTools: string[]): Promise<void> => {
-    if (MOCK) return;
     const token = getToken();
     const r = await fetch("/api/intercept/tool-config", {
       method: "PUT",

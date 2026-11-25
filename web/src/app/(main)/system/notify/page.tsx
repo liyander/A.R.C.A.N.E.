@@ -267,7 +267,7 @@ export default function NotifyPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Notifications</h1>
+          <h1 className="page-title">Notifications</h1>
           <p className="text-muted-foreground text-sm">
             Send vulnerability alerts to DingTalk / Feishu / WeCom and other channels · Each channel has its own timing and filter rules
           </p>

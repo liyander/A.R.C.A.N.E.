@@ -13,8 +13,8 @@ export interface CurrentUser {
 export const auth = {
   getToken(): string | null {
     if (typeof window === "undefined") return null;
-    // Mock demo: no real login; return a fake token so the route guard lets us straight into the main UI.
-    return localStorage.getItem(TOKEN_KEY) ?? (process.env.NEXT_PUBLIC_MOCK === "1" ? "mock-demo" : null);
+    const token = localStorage.getItem(TOKEN_KEY);
+    return token?.split(".").length === 3 ? token : null;
   },
 
   setToken(token: string): void {

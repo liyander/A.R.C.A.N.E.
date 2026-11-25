@@ -459,7 +459,9 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	if err != nil {
 		return 0, "", err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	// 90s, not 30s: hosted reasoning models (e.g. NVIDIA NIM's free tier) can queue and think for
+	// well over 30s before the first token, which made reachable endpoints test as failures.
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	// Capture the raw wire messages: what a connection test most needs to see is what the gateway actually returned (status code + response body),
 	// and once norma decodes the response into StreamEvents that's gone. quotaAwareTransport finds this Capture in the

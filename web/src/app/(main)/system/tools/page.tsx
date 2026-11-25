@@ -403,7 +403,7 @@ export default function ToolsPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Tools</h1>
+          <h1 className="page-title">Tools</h1>
           <p className="text-muted-foreground text-sm">System tool descriptions/bindings, plus custom tools (command/script/http)</p>
         </div>
         <div className="relative w-64">

@@ -1,4 +1,4 @@
-import { http } from "@/lib/api";
+import { http } from "@/lib/http";
 
 export interface SideModel {
   model: string;

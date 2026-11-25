@@ -6,7 +6,7 @@ rem   1. builds artex.exe from this source tree if it is not already next to thi
 rem      (needs Go and Node.js; skipped when artex.exe is present),
 rem   2. downloads a portable PostgreSQL into .arcane\pgsql and creates a private database
 rem      (skipped when ARTEX_PG_DSN is already set, so you can use your own PostgreSQL),
-rem   3. starts the console and opens http://127.0.0.1:8787 in your browser.
+rem   3. starts the console and opens http://127.0.0.1:2705 in your browser.
 rem Closing the window (or Ctrl+C) stops A.R.C.A.N.E. and the bundled database.
 rem Extra arguments are passed to artex.exe, e.g. run-arcane-windows.bat -addr 127.0.0.1:9000
 rem
@@ -31,7 +31,7 @@ $PgData   = Join-Path $Work 'pgdata'
 $PgPort   = 54329
 $PgUrl    = 'https://get.enterprisedb.com/postgresql/postgresql-16.4-1-windows-x64-binaries.zip'
 $Exe      = Join-Path $Root 'artex.exe'
-$Url      = 'http://127.0.0.1:8787'
+$Url      = 'http://127.0.0.1:2705'
 $pgStarted = $false
 
 function Info($m) { Write-Host "[*] $m" -ForegroundColor Cyan }
@@ -58,7 +58,7 @@ if (-not (Test-Path $Exe)) {
   New-Item -ItemType Directory -Force -Path $dist | Out-Null
   Copy-Item -Recurse -Force (Join-Path $Root 'web\out\*') $dist
   Info 'Compiling artex.exe'
-  go build -trimpath -ldflags '-s -w' -o $Exe ./cmd/artex
+  go build -tags embedui -trimpath -ldflags '-s -w' -o $Exe ./cmd/artex
   if ($LASTEXITCODE) { Die 'go build failed' }
   Ok 'Built artex.exe'
 }
@@ -89,8 +89,14 @@ if (-not $env:ARTEX_PG_DSN) {
     if ($LASTEXITCODE) { Die 'initdb failed' }
   }
   Info "Starting PostgreSQL on 127.0.0.1:$PgPort"
-  & $pgctl -D $PgData -o "-p $PgPort -c listen_addresses=127.0.0.1" -l (Join-Path $Work 'postgres.log') -w start | Out-Null
-  if ($LASTEXITCODE) { Die "PostgreSQL did not start; see $Work\postgres.log" }
+  # Not piped: `pg_ctl start | Out-Null` hangs because the server inherits the pipe.
+  $psi = New-Object Diagnostics.ProcessStartInfo
+  $psi.FileName = $pgctl
+  $psi.Arguments = "-D `"$PgData`" -o `"-p $PgPort -c listen_addresses=127.0.0.1`" -l `"$(Join-Path $Work 'postgres.log')`" -w start"
+  $psi.UseShellExecute = $true
+  $psi.WindowStyle = 'Hidden'
+  $pgProc = [Diagnostics.Process]::Start($psi); $pgProc.WaitForExit()
+  if ($pgProc.ExitCode) { Die "PostgreSQL did not start; see $Work\postgres.log" }
   $pgStarted = $true
   $psql = Join-Path $PgHome 'bin\psql.exe'
   $has = & $psql -h 127.0.0.1 -p $PgPort -U arcane -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='arcane'"

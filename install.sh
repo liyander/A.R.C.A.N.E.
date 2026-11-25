@@ -48,7 +48,7 @@ install_docker(){
   info "Pulling images and starting..."
   docker compose pull || true
   docker compose up -d
-  ok "Started -> http://localhost:8787"
+  ok "Started -> http://localhost:2705"
   info "View logs: docker compose logs -f artex"
 }
 

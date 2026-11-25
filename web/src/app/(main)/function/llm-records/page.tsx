@@ -260,7 +260,7 @@ export default function LLMRecordsPage() {
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <RadioIcon className="h-5 w-5 text-muted-foreground" />
-          <h1 className="text-xl font-semibold tracking-tight">LLM recordings</h1>
+          <h1 className="page-title">LLM recordings</h1>
           <Badge variant="secondary">{total}</Badge>
         </div>
       </div>

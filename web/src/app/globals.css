@@ -1,25 +1,18 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./theme-presets.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * A.R.C.A.N.E. design tokens.
- *
- * Direction: a field-operations console. Warm paper and ink in light mode, graphite in dark
- * mode, one signal colour ("sonar" teal) reserved for interactive and live state. Severity
- * colours stay separate so a teal element never reads as a finding. Corners are nearly square,
- * borders are hairlines, and nothing floats on a shadow except true overlays.
- */
 @theme inline {
-  --radius-sm: 1px;
-  --radius-md: 2px;
-  --radius-lg: 3px;
-  --radius-xl: 4px;
-  --radius-2xl: 6px;
-  --radius-3xl: 8px;
-  --radius-4xl: 10px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 24px;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -66,76 +59,78 @@
 }
 
 :root {
-  --radius: 0.1875rem;
-  --background: oklch(0.972 0.006 92);
-  --foreground: oklch(0.21 0.014 255);
-  --card: oklch(0.99 0.004 92);
-  --card-foreground: oklch(0.21 0.014 255);
-  --popover: oklch(0.995 0.003 92);
-  --popover-foreground: oklch(0.21 0.014 255);
-  --primary: oklch(0.42 0.085 190);
-  --primary-foreground: oklch(0.985 0.005 92);
-  --secondary: oklch(0.94 0.007 92);
-  --secondary-foreground: oklch(0.25 0.014 255);
-  --muted: oklch(0.94 0.007 92);
-  --muted-foreground: oklch(0.47 0.014 255);
-  --accent: oklch(0.925 0.02 190);
-  --accent-foreground: oklch(0.27 0.05 200);
+  --radius: 0.5rem;
+  --background: #f4f6fc;
+  --foreground: #141c36;
+  --card: #ffffff;
+  --card-foreground: #141c36;
+  --popover: #ffffff;
+  --popover-foreground: #141c36;
+  --primary: #3744b8;
+  --primary-foreground: #ffffff;
+  --secondary: #e7ebf7;
+  --secondary-foreground: #252d54;
+  --muted: #edf0f8;
+  --muted-foreground: #505a75;
+  --accent: #e8ecff;
+  --accent-foreground: #28358c;
   --destructive: oklch(0.54 0.2 27);
-  --border: oklch(0.87 0.009 92);
-  --input: oklch(0.83 0.01 92);
-  --ring: oklch(0.52 0.09 190);
-  --chart-1: oklch(0.52 0.09 190);
+  --border: #dce2ef;
+  --input: #c6cfe3;
+  --ring: #5463e1;
+  --chart-1: #3744b8;
   --chart-2: oklch(0.72 0.14 75);
   --chart-3: oklch(0.5 0.08 260);
   --chart-4: oklch(0.58 0.15 35);
   --chart-5: oklch(0.62 0.1 130);
-  --sidebar: oklch(0.953 0.007 92);
-  --sidebar-foreground: oklch(0.25 0.014 255);
-  --sidebar-primary: oklch(0.42 0.085 190);
-  --sidebar-primary-foreground: oklch(0.985 0.005 92);
-  --sidebar-accent: oklch(0.915 0.01 92);
-  --sidebar-accent-foreground: oklch(0.2 0.014 255);
-  --sidebar-border: oklch(0.87 0.009 92);
-  --sidebar-ring: oklch(0.52 0.09 190);
+  --sidebar: #edf1fb;
+  --sidebar-foreground: #222944;
+  --sidebar-primary: #303ca8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dce3ff;
+  --sidebar-accent-foreground: #242f80;
+  --sidebar-border: #dae1f1;
+  --sidebar-ring: #5463e1;
 
   --font-sans: var(--font-plex-sans);
   --font-mono: var(--font-plex-mono);
   --font-label: var(--font-plex-condensed);
+  --workspace-shadow: 0 14px 40px -26px #303a7359;
 }
 
 .dark {
-  --background: oklch(0.165 0.012 250);
-  --foreground: oklch(0.925 0.008 92);
-  --card: oklch(0.195 0.013 250);
-  --card-foreground: oklch(0.925 0.008 92);
-  --popover: oklch(0.215 0.014 250);
-  --popover-foreground: oklch(0.925 0.008 92);
-  --primary: oklch(0.78 0.11 185);
-  --primary-foreground: oklch(0.18 0.025 220);
-  --secondary: oklch(0.25 0.013 250);
-  --secondary-foreground: oklch(0.925 0.008 92);
-  --muted: oklch(0.25 0.013 250);
-  --muted-foreground: oklch(0.69 0.013 250);
-  --accent: oklch(0.29 0.035 200);
-  --accent-foreground: oklch(0.93 0.02 185);
+  --background: #101525;
+  --foreground: #edf1ff;
+  --card: #171e31;
+  --card-foreground: #edf1ff;
+  --popover: #1e263d;
+  --popover-foreground: #edf1ff;
+  --primary: #aab5ff;
+  --primary-foreground: #101735;
+  --secondary: #242d46;
+  --secondary-foreground: #edf1ff;
+  --muted: #222a40;
+  --muted-foreground: #a7b2d0;
+  --accent: #26345e;
+  --accent-foreground: #dee5ff;
   --destructive: oklch(0.68 0.19 25);
-  --border: oklch(0.3 0.013 250);
-  --input: oklch(0.34 0.013 250);
-  --ring: oklch(0.72 0.1 185);
-  --chart-1: oklch(0.78 0.11 185);
+  --border: #2d3753;
+  --input: #45516f;
+  --ring: #aab5ff;
+  --chart-1: #aab5ff;
   --chart-2: oklch(0.8 0.13 80);
   --chart-3: oklch(0.7 0.09 260);
   --chart-4: oklch(0.7 0.14 35);
   --chart-5: oklch(0.75 0.1 130);
-  --sidebar: oklch(0.14 0.012 250);
-  --sidebar-foreground: oklch(0.88 0.009 92);
-  --sidebar-primary: oklch(0.78 0.11 185);
-  --sidebar-primary-foreground: oklch(0.18 0.025 220);
-  --sidebar-accent: oklch(0.225 0.015 250);
-  --sidebar-accent-foreground: oklch(0.95 0.008 92);
-  --sidebar-border: oklch(0.27 0.013 250);
-  --sidebar-ring: oklch(0.72 0.1 185);
+  --sidebar: #131a2c;
+  --sidebar-foreground: #dce4ff;
+  --sidebar-primary: #c2ccff;
+  --sidebar-primary-foreground: #101735;
+  --sidebar-accent: #293866;
+  --sidebar-accent-foreground: #edf1ff;
+  --sidebar-border: #29344d;
+  --sidebar-ring: #aab5ff;
+  --workspace-shadow: 0 14px 40px -22px #050713d9;
 }
 
 @layer base {
@@ -174,6 +169,33 @@
 }
 
 @layer utilities {
+  .overview-layout {
+    container-type: inline-size;
+  }
+
+  .workspace-header {
+    background: var(--card);
+    box-shadow: 0 1px 0 var(--border);
+  }
+
+  .page-title {
+    font-size: clamp(1.5rem, 1.1rem + 1.1vw, 2rem);
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+  }
+
+  .auth-background {
+    background: radial-gradient(ellipse at 50% 18%, var(--accent), transparent 50%), var(--background);
+  }
+
+  .overview-hero {
+    background:
+      radial-gradient(ellipse at 96% 0%, color-mix(in oklch, var(--primary), transparent 71%), transparent 64%),
+      var(--card);
+  }
+
   .eyebrow {
     font-family: var(--font-label), var(--font-sans), sans-serif;
     font-size: 11px;
@@ -206,6 +228,9 @@
     background-size: 32px 32px;
   }
 
+  html[data-font="plexSans"] body {
+    --font-sans: var(--font-plex-sans);
+  }
   html[data-font="geist"] body {
     --font-sans: var(--font-geist);
   }

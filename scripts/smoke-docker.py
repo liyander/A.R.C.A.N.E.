@@ -31,7 +31,7 @@ def wait_for_database(name):
 # All HTTP traffic stays inside the app container; tokens never leave this process.
 API_CHECK = r'''
 import http.client, json, os, socket, time, urllib.request, urllib.error
-base = 'http://127.0.0.1:8787'
+base = 'http://127.0.0.1:2705'
 def request(path, body=None, token=None, method=None):
     headers = {'Content-Type': 'application/json'}
     if token:
@@ -79,7 +79,7 @@ else:
     connections = []
     try:
         for _ in range(4):
-            conn = socket.create_connection(('127.0.0.1', 8787), timeout=8)
+            conn = socket.create_connection(('127.0.0.1', 2705), timeout=8)
             connections.append(conn)
             conn.sendall(b'POST /api/auth/login HTTP/1.1\r\nHost: localhost\r\n'
                          b'Content-Type: application/json\r\nContent-Length: 100\r\n\r\n')
@@ -130,7 +130,7 @@ const root = execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim();
     const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
     try {
       const page = await browser.newPage();
-      const response = await page.goto('http://127.0.0.1:8787/login');
+      const response = await page.goto('http://127.0.0.1:2705/login');
       if (!response.ok()) throw new Error('login page HTTP ' + response.status());
       await page.locator('input[type="password"]').waitFor();
       console.log('PASS ' + tool + ' Chromium ' + browser.version() + ': rendered login form');
@@ -143,7 +143,7 @@ const root = execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim();
 
 TOOL_CHECK = r'''
 import json, selectors, subprocess
-url = 'http://127.0.0.1:8787/login'
+url = 'http://127.0.0.1:2705/login'
 try:
     opened = subprocess.check_output(['playwright-cli', '-s=artex-smoke', 'open', url], text=True, timeout=60)
     assert '### Error' not in opened and url in opened, opened

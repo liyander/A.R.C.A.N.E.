@@ -79,12 +79,11 @@ function groupBy(items: SearchItem[]) {
 
 export function SearchDialog() {
   const [open, setOpen] = React.useState(false);
-  const [query, setQuery] = React.useState("");
   const router = useRouter();
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key === "j" && (e.metaKey || e.ctrlKey)) {
+      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey) && !e.altKey) {
         e.preventDefault();
         setOpen((prev) => !prev);
       }
@@ -93,14 +92,9 @@ export function SearchDialog() {
     return () => document.removeEventListener("keydown", down);
   }, []);
 
-  const handleOpenChange = (value: boolean) => {
-    setOpen(value);
-    if (!value) setQuery("");
-  };
-
   const handleSelect = (item: SearchItem) => {
     if (item.disabled) return;
-    handleOpenChange(false);
+    setOpen(false);
     if (item.newTab) {
       window.open(item.url, "_blank", "noopener,noreferrer");
     } else {
@@ -117,7 +111,7 @@ export function SearchDialog() {
             <CommandItem
               disabled={item.disabled}
               key={`${group}-${item.id}`}
-              value={`${item.group} ${item.label}`}
+              value={`${item.group} ${item.label} ${item.id}`}
               onSelect={() => handleSelect(item)}
             >
               <span className="flex min-w-0 items-center gap-2">
@@ -133,22 +127,24 @@ export function SearchDialog() {
   return (
     <>
       <Button
-        onClick={() => handleOpenChange(true)}
-        variant="link"
-        className="px-0! font-normal text-muted-foreground hover:no-underline"
+        onClick={() => setOpen(true)}
+        variant="outline"
+        aria-label="Search pages"
+        aria-keyshortcuts="Control+K Meta+K"
+        className="size-9 justify-start gap-2 bg-background px-2.5 font-normal text-muted-foreground sm:h-9 sm:w-auto lg:w-48"
       >
         <Search data-icon="inline-start" />
-        Search
-        <kbd className="inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-medium text-[10px]">
-          <span className="text-xs">⌘</span>J
+        <span className="hidden sm:inline">Search pages</span>
+        <kbd className="ml-auto hidden h-5 select-none items-center rounded-sm border bg-muted px-1 font-medium text-[10px] lg:inline-flex">
+          Ctrl K
         </kbd>
       </Button>
-      <CommandDialog open={open} onOpenChange={handleOpenChange}>
+      <CommandDialog open={open} onOpenChange={setOpen}>
         <Command>
-          <CommandInput placeholder="Search dashboards, users, and more…" value={query} onValueChange={setQuery} />
+          <CommandInput placeholder="Search pages…" />
           <CommandList>
             <CommandEmpty>No results found.</CommandEmpty>
-            {query ? renderGroups(searchItems) : renderGroups(recommendations)}
+            {renderGroups(recommendations)}
           </CommandList>
         </Command>
       </CommandDialog>

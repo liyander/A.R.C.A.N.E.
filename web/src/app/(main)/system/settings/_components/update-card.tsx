@@ -45,8 +45,7 @@ export function UpdateCard() {
   const [restarting, setRestarting] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
-  // quiet also decides whether to bypass the backend cache: the automatic check on page load uses the cache (the top bar
-  // just checked), while a manual "Check for updates" forces a fresh fetch, or a just-released version would only show once the cache expires.
+  // The automatic check uses the backend cache. A manual check forces a fresh fetch.
   const check = React.useCallback((quiet = false) => {
     setChecking(true);
     api

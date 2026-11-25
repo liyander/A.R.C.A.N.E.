@@ -37,8 +37,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { statusMeta } from "@/lib/status";
 import type {
@@ -533,22 +533,24 @@ export default function FindingsPage() {
   React.useEffect(() => {
     if (!preferencesHydrated) return;
     void activeRetestFingerprint; // Also refresh triage status after a retest finishes, including the non-polling asset view.
-    const refresh = () => {
+    const refresh = async () => {
       if (view === "flat" || view === "asset") {
-        if (!flatStateRef.current.loading) void loadFlat();
+        if (!flatStateRef.current.loading) await loadFlat();
         return;
       }
-      void refreshGroups();
+      const requests = [refreshGroups()];
       for (const key of expandedGroupsRef.current) {
         if (!visibleGroupKeysRef.current.has(key)) continue;
         const state = groupFindingsRef.current[key];
-        if (state?.loaded && !state.loading) void loadGroup(key, state.page, state.pageSize);
+        if (state?.loaded && !state.loading) requests.push(loadGroup(key, state.page, state.pageSize));
       }
+      await Promise.all(requests);
     };
-    refresh();
-    if (view === "asset") return;
-    const timer = setInterval(refresh, 5000);
-    return () => clearInterval(timer);
+    if (view === "asset") {
+      void refresh();
+      return;
+    }
+    return startVisiblePolling(refresh, 5000);
   }, [activeRetestFingerprint, loadFlat, loadGroup, preferencesHydrated, refreshGroups, view]);
 
   React.useEffect(() => {
@@ -566,7 +568,7 @@ export default function FindingsPage() {
   // current page, so they stay exact.
   React.useEffect(() => {
     let alive = true;
-    const load = () => {
+    const load = () =>
       api
         .findingStats()
         .then((s) => {
@@ -578,12 +580,10 @@ export default function FindingsPage() {
         .catch(() => {
           // Keep the previous aggregate snapshot until the next poll.
         });
-    };
-    load();
-    const t = setInterval(load, 5000);
+    const stop = startVisiblePolling(load, 10_000);
     return () => {
       alive = false;
-      clearInterval(t);
+      stop();
     };
   }, []);
 
@@ -752,12 +752,37 @@ export default function FindingsPage() {
   }
 
   const statCards = [
-    { label: "Total findings", value: stats.total, icon: BugIcon },
-    { label: "Pending", value: stats.pending, tone: "text-amber-500", icon: ClockIcon },
-    { label: "Critical", value: stats.critical, tone: "text-rose-600", icon: ShieldAlertIcon },
-    { label: "High", value: stats.high, tone: "text-red-500", icon: TriangleAlertIcon },
-    { label: "Medium", value: stats.medium, tone: "text-amber-500", icon: TriangleAlertIcon },
-    { label: "Low", value: stats.low, tone: "text-slate-500", icon: InfoIcon },
+    {
+      label: "Total",
+      value: stats.total,
+      icon: BugIcon,
+      active: severity === "all" && status === "all",
+      select: () => {
+        setSeverity("all");
+        setStatus("all");
+      },
+    },
+    {
+      label: "Pending",
+      value: stats.pending,
+      icon: ClockIcon,
+      tone: "text-amber-700 dark:text-amber-400",
+      active: status === "pending",
+      select: () => setStatus(status === "pending" ? "all" : "pending"),
+    },
+    ...(
+      [
+        { key: "critical", label: "Critical", tone: "text-rose-700 dark:text-rose-400", icon: ShieldAlertIcon },
+        { key: "high", label: "High", tone: "text-orange-700 dark:text-orange-400", icon: TriangleAlertIcon },
+        { key: "medium", label: "Medium", tone: "text-amber-700 dark:text-amber-400", icon: TriangleAlertIcon },
+        { key: "low", label: "Low", tone: "text-sky-700 dark:text-sky-400", icon: InfoIcon },
+      ] as const
+    ).map(({ key, ...stat }) => ({
+      ...stat,
+      value: stats[key],
+      active: severity === key,
+      select: () => setSeverity(severity === key ? "all" : key),
+    })),
   ];
 
   // Count for "current filters" in the export dialog: both views share the same filters, only the source of the count differs.
@@ -818,7 +843,7 @@ export default function FindingsPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Findings</h1>
+          <h1 className="page-title">Findings</h1>
           <p className="text-muted-foreground text-sm">Vulnerabilities across all tasks</p>
         </div>
         <Tabs value={view} onValueChange={(v) => setView(v as FindingView)}>
@@ -830,25 +855,32 @@ export default function FindingsPage() {
         </Tabs>
       </div>
       <div className="flex flex-1 flex-col gap-4 md:gap-6">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {statCards.map((stat) => {
-            const StatIcon = stat.icon;
-            return (
-              <Card key={stat.label} className="gap-1 py-4">
-                <CardHeader className="px-4">
-                  <CardDescription>{stat.label}</CardDescription>
-                  <CardTitle className={cn("flex items-center gap-2 text-2xl tabular-nums", stat.tone)}>
-                    <StatIcon className="size-5" aria-hidden="true" />
-                    {stat.value}
-                  </CardTitle>
-                </CardHeader>
-              </Card>
-            );
-          })}
-        </div>
+        <fieldset className="grid min-w-0 grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-6">
+          <legend className="sr-only">Filter findings by severity or review status</legend>
+          {statCards.map(({ label, value, icon: Icon, tone, active, select }) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={active}
+              onClick={select}
+              className={cn(
+                "min-w-0 bg-card px-2.5 py-3 text-left transition-colors hover:bg-accent/65 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 sm:px-4",
+                active && "bg-accent text-accent-foreground",
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-xs font-medium">
+                <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", tone ?? "text-primary")} />
+                {label}
+              </span>
+              <span className="mt-1.5 block text-xl font-semibold tabular-nums sm:text-2xl">
+                {statsLoaded ? value : "—"}
+              </span>
+            </button>
+          ))}
+        </fieldset>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <InputGroup className="w-full sm:w-72">
+        <div className="grid grid-cols-2 items-center gap-2 rounded-xl border bg-card p-3 sm:flex sm:flex-wrap">
+          <InputGroup className="col-span-2 w-full sm:w-72">
             <InputGroupInput
               type="search"
               value={search}
@@ -861,31 +893,8 @@ export default function FindingsPage() {
             </InputGroupAddon>
           </InputGroup>
 
-          <ToggleGroup
-            type="single"
-            value={severity}
-            onValueChange={(value) => value && setSeverity(value as "all" | Severity)}
-            variant="outline"
-            size="sm"
-            spacing={0}
-          >
-            {(
-              [
-                ["all", "All"],
-                ["critical", "Critical"],
-                ["high", "High"],
-                ["medium", "Medium"],
-                ["low", "Low"],
-              ] as const
-            ).map(([val, label]) => (
-              <ToggleGroupItem key={val} value={val} aria-label={`Filter by severity: ${label}`}>
-                {label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-
           <Select value={status} onValueChange={(v) => setStatus(v as "all" | FindingStatus)}>
-            <SelectTrigger size="sm" className="w-32">
+            <SelectTrigger size="sm" aria-label="Filter by status" className="w-full min-w-0 sm:w-32">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -899,7 +908,7 @@ export default function FindingsPage() {
           </Select>
 
           <Select value={vulnclass} onValueChange={setVulnclass}>
-            <SelectTrigger size="sm" className="w-40">
+            <SelectTrigger size="sm" aria-label="Filter by finding type" className="w-full min-w-0 sm:w-40">
               <SelectValue placeholder="Vulnerability type" />
             </SelectTrigger>
             <SelectContent>
@@ -913,7 +922,7 @@ export default function FindingsPage() {
           </Select>
 
           <Select value={task} onValueChange={setTask}>
-            <SelectTrigger size="sm" className="w-48">
+            <SelectTrigger size="sm" aria-label="Filter by task" className="w-full min-w-0 sm:w-48">
               <SelectValue placeholder="Task" />
             </SelectTrigger>
             <SelectContent>
@@ -940,7 +949,7 @@ export default function FindingsPage() {
           </Select>
 
           <Select value={sort} onValueChange={(v) => setSort(v as "severity" | "time")}>
-            <SelectTrigger size="sm" className="w-36">
+            <SelectTrigger size="sm" aria-label="Sort findings" className="w-full min-w-0 sm:w-36">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -949,7 +958,7 @@ export default function FindingsPage() {
             </SelectContent>
           </Select>
 
-          <div className="ml-auto flex items-center gap-3">
+          <div className="col-span-2 ml-auto flex items-center gap-3">
             {selectedIds.size > 0 && (
               <span className="text-xs text-muted-foreground tabular-nums">{selectedIds.size} selected</span>
             )}
@@ -1093,7 +1102,11 @@ export default function FindingsPage() {
                         </div>
                       ) : (
                         <>
-                          <FindingsTable items={state.items} selectAllLabel="Select all on this page in this group" {...rowProps} />
+                          <FindingsTable
+                            items={state.items}
+                            selectAllLabel="Select all on this page in this group"
+                            {...rowProps}
+                          />
                           <TablePagination
                             page={state.page}
                             pageSize={state.pageSize}
@@ -1110,7 +1123,9 @@ export default function FindingsPage() {
             })}
             {groups.length === 0 && (
               <Card>
-                <CardContent className="py-12 text-center text-sm text-muted-foreground">No matching findings.</CardContent>
+                <CardContent className="py-12 text-center text-sm text-muted-foreground">
+                  No matching findings.
+                </CardContent>
               </Card>
             )}
             <TablePagination
@@ -1161,8 +1176,8 @@ export default function FindingsPage() {
           <DialogHeader>
             <DialogTitle>Deepen exploitation</DialogTitle>
             <DialogDescription className="break-words">
-              Creates a priority-10 Worker intent in the original task #{deepenFinding?.task_id} to further verify this vulnerability:{" "}
-              {deepenFinding?.name || deepenFinding?.vulnclass || deepenFinding?.summary}
+              Creates a priority-10 Worker intent in the original task #{deepenFinding?.task_id} to further verify this
+              vulnerability: {deepenFinding?.name || deepenFinding?.vulnclass || deepenFinding?.summary}
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
@@ -1205,7 +1220,9 @@ export default function FindingsPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Export findings</DialogTitle>
-            <DialogDescription>Choose the export scope and format; the browser downloads the file automatically.</DialogDescription>
+            <DialogDescription>
+              Choose the export scope and format; the browser downloads the file automatically.
+            </DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-5 py-1">
@@ -1213,8 +1230,8 @@ export default function FindingsPage() {
               <span className="text-xs text-muted-foreground">Export scope</span>
               <RadioGroup value={exportScope} onValueChange={(v) => setExportScope(v as typeof exportScope)}>
                 <label htmlFor="export-scope-filtered" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-scope-filtered" value="filtered" /> Export current filter results ({filteredTotal}{" "}
-                  total)
+                  <RadioGroupItem id="export-scope-filtered" value="filtered" /> Export current filter results (
+                  {filteredTotal} total)
                 </label>
                 <label htmlFor="export-scope-all" className="flex items-center gap-2 text-sm">
                   <RadioGroupItem id="export-scope-all" value="all" /> Export all
@@ -1233,10 +1250,12 @@ export default function FindingsPage() {
               <span className="text-xs text-muted-foreground">Export format</span>
               <RadioGroup value={exportFormat} onValueChange={(v) => setExportFormat(v as typeof exportFormat)}>
                 <label htmlFor="export-format-md-single" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-md-single" value="md-single" /> Markdown summary report (single .md file)
+                  <RadioGroupItem id="export-format-md-single" value="md-single" /> Markdown summary report (single .md
+                  file)
                 </label>
                 <label htmlFor="export-format-md-zip" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-md-zip" value="md-zip" /> Markdown per file (one .md per vulnerability, zipped)
+                  <RadioGroupItem id="export-format-md-zip" value="md-zip" /> Markdown per file (one .md per
+                  vulnerability, zipped)
                 </label>
                 <label htmlFor="export-format-csv" className="flex items-center gap-2 text-sm">
                   <RadioGroupItem id="export-format-csv" value="csv" /> CSV table (.csv)

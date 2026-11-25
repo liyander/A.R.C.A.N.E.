@@ -779,7 +779,8 @@ export default function TasksPage() {
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
-      <TabsList className="mx-4 lg:mx-6">
+      <h1 className="page-title">Tasks</h1>
+      <TabsList>
         <TabsTrigger value="current">Current tasks</TabsTrigger>
         <TabsTrigger value="archived">Archived</TabsTrigger>
       </TabsList>
@@ -791,6 +792,7 @@ export default function TasksPage() {
                 <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                 <Input
                   placeholder="Search description / target / ID"
+                  aria-label="Search tasks"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   className="pl-8"

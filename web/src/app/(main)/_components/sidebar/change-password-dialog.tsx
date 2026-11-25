@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api } from "@/lib/api";
+import { operatorApi } from "@/lib/operator-api";
 import { auth } from "@/lib/auth";
 
 export function ChangePasswordDialog({
@@ -50,7 +50,7 @@ export function ChangePasswordDialog({
       return;
     }
     setSaving(true);
-    api
+    operatorApi
       .changePassword(oldPassword, newPassword)
       .then(() => {
         toast.success("Password changed. Please sign in again");

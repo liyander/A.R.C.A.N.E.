@@ -1419,7 +1419,7 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": false, "error": "No API key provided"})
 		return
 	}
-	// The retry parameters are [not] carried into the connection test: the test has a 30s hard timeout, and stacking the configured retry count/long intervals on it
+	// The retry parameters are [not] carried into the connection test: the test has a 90s hard timeout, and stacking the configured retry count/long intervals on it
 	// would only make an endpoint that works test as a "timeout failure". The test looks at "is this endpoint reachable"; the retry cadence
 	// matters only once it is running.
 	lat, reply, err := agent.TestConnection(r.Context(), cfg)

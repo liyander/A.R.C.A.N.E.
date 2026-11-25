@@ -3,8 +3,6 @@ import { fileURLToPath } from "node:url";
 // Static export: `NEXT_EXPORT=1 next build` emits a purely static directory to web/out that can be dropped
 // into an nginx web root. Development (next dev) leaves it unset to keep the /api proxy and hot reload.
 const isExport = process.env.NEXT_EXPORT === "1";
-// Vercel demo: the whole site uses mocks, with no backend and no /api proxy.
-const isMock = process.env.NEXT_PUBLIC_MOCK === "1";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -27,18 +25,16 @@ const nextConfig = {
         images: { unoptimized: true },
         trailingSlash: true,
       }
-    : isMock
-      ? {
-          // Vercel mock demo: no backend, so no /api proxy is needed.
-          images: { unoptimized: true },
-        }
-      : {
-          // Development: proxy /api/* to the Go backend (default :8787, override with AUTOPENTEST_API).
-          async rewrites() {
-            const backend = process.env.AUTOPENTEST_API ?? "http://localhost:8787";
-            return [{ source: "/api/:path*", destination: `${backend}/api/:path*` }];
-          },
-        }),
+    : {
+        // The /api rewrite proxy cuts requests off at 30s by default, which races the backend's own
+        // LLM timeouts (e.g. "Test connection" against a slow hosted model) and surfaces as a bare
+        // browser "NetworkError" instead of the backend's real error. Let the backend decide.
+        experimental: { proxyTimeout: 10 * 60 * 1000 },
+        async rewrites() {
+          const backend = process.env.AUTOPENTEST_API ?? "http://localhost:2705";
+          return [{ source: "/api/:path*", destination: `${backend}/api/:path*` }];
+        },
+      }),
 };
 
 export default nextConfig;

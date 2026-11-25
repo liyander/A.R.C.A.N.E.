@@ -31,6 +31,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -131,6 +132,19 @@ export function FindingsTable({
   onDelete,
   selectAllLabel = "Select all on this page",
 }: FindingsTableProps) {
+  if (items.length === 0) {
+    return (
+      <Empty className="min-h-40 rounded-none border-0">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <ShieldAlertIcon aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle>No matching findings</EmptyTitle>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+
   const selectableIds = items.map((finding) => finding.finding_id).filter((id): id is string => Boolean(id));
   const selectedCount = selectableIds.filter((id) => selectedIds.has(id)).length;
   let headerChecked: boolean | "indeterminate" = false;
@@ -152,14 +166,16 @@ export function FindingsTable({
               aria-label={selectAllLabel}
             />
           </TableHead>
-          <TableHead className="w-8" />
+          <TableHead className="w-10">
+            <span className="sr-only">Preview</span>
+          </TableHead>
           <TableHead className="w-20">Severity</TableHead>
           <TableHead>Vulnerability</TableHead>
           <TableHead className="w-44">Assets</TableHead>
           <TableHead className="w-28">Status</TableHead>
           <TableHead className="w-32">Task</TableHead>
-          <TableHead className="w-24">Time</TableHead>
-          <TableHead className="w-48">Actions</TableHead>
+          <TableHead className="w-28">Time</TableHead>
+          <TableHead className="w-56">Actions</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -167,21 +183,11 @@ export function FindingsTable({
           const rowKey = findingRowKey(f);
           const open = expandedKey === rowKey;
           const retest = f.finding_id ? activeRetests[f.finding_id] : undefined;
+          const findingName = f.name || f.vulnclass || "Uncategorized";
           return (
             <React.Fragment key={rowKey}>
-              <TableRow
-                className="cursor-pointer"
-                role="button"
-                tabIndex={0}
-                aria-expanded={open}
-                onClick={() => onToggleRow(f)}
-                onKeyDown={(event) => {
-                  if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
-                  event.preventDefault();
-                  onToggleRow(f);
-                }}
-              >
-                <TableCell onClick={(e) => e.stopPropagation()}>
+              <TableRow>
+                <TableCell>
                   {f.finding_id && (
                     <Checkbox
                       checked={selectedIds.has(f.finding_id)}
@@ -190,10 +196,21 @@ export function FindingsTable({
                     />
                   )}
                 </TableCell>
-                <TableCell>
-                  <ChevronRightIcon
-                    className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-90")}
-                  />
+                <TableCell className="px-1.5">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    type="button"
+                    onClick={() => onToggleRow(f)}
+                    aria-expanded={open}
+                    aria-label={`Preview ${findingName}`}
+                    title={open ? "Hide preview" : "Show preview"}
+                  >
+                    <ChevronRightIcon
+                      aria-hidden="true"
+                      className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-90")}
+                    />
+                  </Button>
                 </TableCell>
                 <TableCell>
                   <StatusBadge domain="severity" value={f.severity} dot />
@@ -203,14 +220,13 @@ export function FindingsTable({
                     {f.finding_id ? (
                       <Link
                         href={`/function/findings/detail?id=${f.finding_id}`}
-                        onClick={(e) => e.stopPropagation()}
                         className="truncate font-medium hover:text-primary hover:underline"
                         title="View finding details"
                       >
-                        {f.name || f.vulnclass || "Uncategorized"}
+                        {findingName}
                       </Link>
                     ) : (
-                      <span className="truncate font-medium">{f.name || f.vulnclass || "Uncategorized"}</span>
+                      <span className="truncate font-medium">{findingName}</span>
                     )}
                     <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
                     <Badge variant="outline">Traffic evidence: {f.traffic_count ?? 0}</Badge>
@@ -236,7 +252,7 @@ export function FindingsTable({
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>
+                <TableCell>
                   {f.finding_id ? (
                     <Select value={f.status} onValueChange={(v) => onStatusChange(f, v as FindingStatus)}>
                       <SelectTrigger size="sm" className="h-7 w-full border-none px-1 shadow-none focus-visible:ring-0">
@@ -258,7 +274,6 @@ export function FindingsTable({
                   {f.task_id ? (
                     <Link
                       href={`/function/tasks/detail?id=${f.task_id}`}
-                      onClick={(e) => e.stopPropagation()}
                       className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"
                       title={f.task_description}
                     >
@@ -269,9 +284,11 @@ export function FindingsTable({
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground tabular-nums">{fmtTime(f.ts)}</TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center gap-1">
+                <TableCell className="text-xs whitespace-normal text-muted-foreground tabular-nums">
+                  {fmtTime(f.ts)}
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap items-center gap-1">
                     {retest ? (
                       <Button asChild size="sm" variant="ghost">
                         <Link href={`/chat?c=${retest.conversation_id}`} title="View the ongoing retest conversation">
@@ -281,7 +298,12 @@ export function FindingsTable({
                       </Button>
                     ) : null}
                     {!retest && f.finding_id && !f.inherited ? (
-                      <Button size="sm" variant="ghost" onClick={() => onRetest(f)} title="Retest this vulnerability in a separate conversation">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onRetest(f)}
+                        title="Retest this vulnerability in a separate conversation"
+                      >
                         <RotateCcwIcon data-icon="inline-start" />
                         Retest
                       </Button>
@@ -312,7 +334,8 @@ export function FindingsTable({
                               <span className="break-all">
                                 {f.name || f.vulnclass || f.summary || `#${f.finding_id}`}
                               </span>
-                              " will be permanently deleted and removed from the findings list, the task Findings tab, and the exploration graph. This cannot be undone.
+                              " will be permanently deleted and removed from the findings list, the task Findings tab,
+                              and the exploration graph. This cannot be undone.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -441,13 +464,6 @@ export function FindingsTable({
             </React.Fragment>
           );
         })}
-        {items.length === 0 && (
-          <TableRow>
-            <TableCell colSpan={COLUMN_COUNT} className="py-12 text-center text-sm text-muted-foreground">
-              No matching findings.
-            </TableCell>
-          </TableRow>
-        )}
       </TableBody>
     </Table>
   );

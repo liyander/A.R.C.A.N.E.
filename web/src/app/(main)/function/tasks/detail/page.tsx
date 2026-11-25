@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -32,23 +33,27 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import type { LLMProfile, Task } from "@/lib/types";
 
-import { AssetsTab } from "./_tabs/assets-tab";
-import { BroadcastTab } from "./_tabs/broadcast-tab";
-import { CoverageGraphTab } from "./_tabs/coverage-graph-tab";
-import { FindingsTab } from "./_tabs/findings-tab";
-import { GraphTab } from "./_tabs/graph-tab";
-import { InterceptTab } from "./_tabs/intercept-tab";
-import { OverviewTab } from "./_tabs/overview-tab";
-import { ReportTab } from "./_tabs/report-tab";
-import { RetestsTab } from "./_tabs/retests-tab";
 import { SessionsTab } from "./_tabs/sessions-tab";
+
+function LoadingTab() {
+  return <div role="status" className="flex items-center justify-center gap-2 rounded-xl border bg-card p-8 text-sm text-muted-foreground"><Spinner aria-hidden="true" /> Loading tab…</div>;
+}
+
+const AssetsTab = dynamic(() => import("./_tabs/assets-tab").then((module) => module.AssetsTab), { loading: LoadingTab });
+const BroadcastTab = dynamic(() => import("./_tabs/broadcast-tab").then((module) => module.BroadcastTab), { loading: LoadingTab });
+const CoverageGraphTab = dynamic(() => import("./_tabs/coverage-graph-tab").then((module) => module.CoverageGraphTab), { loading: LoadingTab });
+const FindingsTab = dynamic(() => import("./_tabs/findings-tab").then((module) => module.FindingsTab), { loading: LoadingTab });
+const GraphTab = dynamic(() => import("./_tabs/graph-tab").then((module) => module.GraphTab), { loading: LoadingTab });
+const InterceptTab = dynamic(() => import("./_tabs/intercept-tab").then((module) => module.InterceptTab), { loading: LoadingTab });
+const OverviewTab = dynamic(() => import("./_tabs/overview-tab").then((module) => module.OverviewTab), { loading: LoadingTab });
+const ReportTab = dynamic(() => import("./_tabs/report-tab").then((module) => module.ReportTab), { loading: LoadingTab });
+const RetestsTab = dynamic(() => import("./_tabs/retests-tab").then((module) => module.RetestsTab), { loading: LoadingTab });
 
 const TABS = [
   { value: "sessions", label: "Sessions" },
@@ -306,7 +311,7 @@ function TaskDetailInner() {
         <p className="text-muted-foreground">{loaded ? `Task ${id} was deleted, archived, or does not exist` : "Loading…"}</p>
         {loaded && (
           <Button asChild variant="outline">
-            <Link href="/function/tasks">
+            <Link href="/function/tasks" aria-label="Back to tasks">
               <ArrowLeftIcon /> Back to tasks
             </Link>
           </Button>
@@ -350,15 +355,14 @@ function TaskDetailInner() {
   return (
     <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-0">
       {/* Top fixed area */}
-      <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
-        <div className="flex items-center gap-2">
-          <SidebarTrigger className="-ml-1" />
+      <header className="workspace-header sticky top-0 z-10 flex flex-col gap-3 px-4 py-3 lg:px-6 [html[data-navbar-style=sticky]_&]:top-(--dashboard-header-height)">
+        <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="ghost" size="icon" className="size-7">
-            <Link href="/function/tasks">
+            <Link href="/function/tasks" aria-label="Back to tasks">
               <ArrowLeftIcon />
             </Link>
           </Button>
-          <h1 className="min-w-0 flex-1 truncate text-sm font-semibold" title={task.name || task.description}>
+          <h1 className="min-w-36 flex-1 truncate text-base font-semibold" title={task.name || task.description}>
             {task.name || task.description}
           </h1>
           <code className="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground sm:inline">
@@ -455,7 +459,7 @@ function TaskDetailInner() {
 // useSearchParams must sit under a Suspense boundary for static export.
 export default function TaskDetailPage() {
   return (
-    <React.Suspense fallback={null}>
+    <React.Suspense fallback={<LoadingTab />}>
       <TaskDetailInner />
     </React.Suspense>
   );

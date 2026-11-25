@@ -112,7 +112,7 @@ export default function SastPage() {
     <div className="flex flex-col gap-4 p-4 lg:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 font-semibold text-lg">
+          <h1 className="page-title flex items-center gap-2">
             <FileCode2Icon className="size-5 text-primary" /> Code Security
           </h1>
           <p className="text-muted-foreground text-sm">

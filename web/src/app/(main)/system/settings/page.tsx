@@ -257,7 +257,7 @@ export default function SystemSettingsPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">System settings</h1>
+        <h1 className="page-title">System settings</h1>
         <p className="text-muted-foreground text-sm">Global runtime switches</p>
       </div>
 

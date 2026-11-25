@@ -6,22 +6,24 @@ import { useRouter } from "next/navigation";
 
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 
-import { ArcaneMark, ArcaneWordmark } from "@/components/arcane-logo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { APP_CONFIG } from "@/config/app-config";
-import { api } from "@/lib/api";
+import { useOperatorStatus } from "@/hooks/use-operator-status";
+import { ApiError } from "@/lib/http";
+import { operatorApi } from "@/lib/operator-api";
 import { auth } from "@/lib/auth";
+import { AuthStatus } from "../_components/auth-status";
+import { PasswordField } from "../_components/password-field";
 
 export default function LoginPage() {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [checking, setChecking] = useState(true);
+  const { status, retry } = useOperatorStatus();
   const [agreed, setAgreed] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const [readToEnd, setReadToEnd] = useState(false);
@@ -43,23 +45,9 @@ export default function LoginPage() {
   }, [termsOpen]);
 
   useEffect(() => {
-    // Already signed in: go straight to the app (the static export has no middleware to do this redirect).
-    const token = auth.getToken();
-    if (token) {
-      // localStorage may still hold credentials while the cookie is gone. Sync first, then make a fresh
-      // request so a server guard or router cache doesn't bounce us back to a login page stuck in "checking".
-      auth.setToken(token);
-      window.location.replace("/function/tasks");
-      return;
-    }
-    api
-      .authStatus()
-      .then(({ initialized }) => {
-        if (!initialized) router.replace("/setup");
-      })
-      .catch(() => setError("Unable to connect to the backend service"))
-      .finally(() => setChecking(false));
-  }, [router]);
+    if (status === "signed-in") window.location.replace("/dashboard");
+    if (status === "needs-setup") router.replace("/setup");
+  }, [router, status]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -70,122 +58,70 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     try {
-      const { token } = await api.login("ARTEX", password);
+      const { token } = await operatorApi.login("ARTEX", password);
       auth.setToken(token);
-      window.location.replace("/function/tasks");
-    } catch {
-      setError("Incorrect username or password");
+      window.location.replace("/dashboard");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) setError("Incorrect password.");
+      else if (err instanceof ApiError && err.status === 429) setError("Too many attempts. Try again in a moment.");
+      else setError("Sign-in is unavailable. Try again shortly.");
     } finally {
       setLoading(false);
     }
   }
 
-  if (checking) {
-    return (
-      <div role="status" className="flex min-h-dvh items-center justify-center text-muted-foreground">
-        Checking sign-in status…
-      </div>
-    );
-  }
+  if (status === "unavailable") return <AuthStatus retry={retry} />;
+  if (status !== "initialized") return <AuthStatus />;
 
   return (
-    <div className="flex h-dvh">
-      {/* Left panel: static network diagram */}
-      <div className="survey-grid relative hidden flex-col justify-between overflow-hidden border-r bg-sidebar p-10 lg:flex lg:w-[44%]">
-        <div className="flex items-center gap-3">
-          <ArcaneMark className="size-10" />
-          <ArcaneWordmark />
-        </div>
-        <svg viewBox="0 0 400 280" fill="none" role="img" className="mx-auto w-full max-w-md text-foreground">
-          <title>Attack path diagram</title>
-          <g stroke="currentColor" strokeOpacity=".35" strokeWidth="1">
-            <path d="M60 220 140 140 220 170 300 80M140 140 150 60 220 170M220 170 330 200M300 80 350 130 330 200" />
-          </g>
-          <path d="M60 220 140 140 220 170 300 80" className="stroke-primary" strokeWidth="2" />
-          <g className="fill-sidebar stroke-foreground" strokeWidth="1.4">
-            <rect x="143" y="52" width="14" height="14" transform="translate(-7 -7) translate(7 7)" />
-            <rect x="343" y="123" width="14" height="14" />
-            <rect x="323" y="193" width="14" height="14" />
-            <rect x="213" y="163" width="14" height="14" />
-          </g>
-          <g className="fill-primary">
-            <rect x="53" y="213" width="14" height="14" />
-            <rect x="133" y="133" width="14" height="14" />
-            <rect x="293" y="73" width="14" height="14" />
-          </g>
-          <g className="eyebrow" fill="currentColor" fillOpacity=".6" fontSize="9">
-            <text x="40" y="248">
-              ENTRY
-            </text>
-            <text x="108" y="124">
-              FOOTHOLD
-            </text>
-            <text x="270" y="62">
-              OBJECTIVE
-            </text>
-          </g>
-        </svg>
+    <>
+      <div className="mb-6 space-y-2">
+        <h1 className="page-title">Sign in</h1>
+        <p className="text-sm text-muted-foreground">Enter your operator password.</p>
+      </div>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5" aria-busy={loading}>
         <div className="space-y-2">
-          <p className="eyebrow">Automatic Reconnaissance</p>
-          <p className="eyebrow">&amp; Critical Attack Network Engine</p>
-          <p className="num pt-2 text-muted-foreground text-xs">v{APP_CONFIG.version}</p>
+          <Label htmlFor="username">Username</Label>
+          <Input
+            id="username"
+            name="username"
+            autoComplete="username"
+            value="ARTEX"
+            readOnly
+            className="h-11 bg-muted"
+          />
         </div>
-      </div>
-
-      {/* Right panel */}
-      <div className="flex w-full items-center justify-center bg-background p-8 lg:w-[56%]">
-        <div className="reg-marks w-full max-w-sm space-y-8 p-8">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 lg:hidden">
-              <ArcaneMark className="size-8" />
-              <ArcaneWordmark />
-            </div>
-            <p className="eyebrow">Operator access</p>
-            <h2 className="font-semibold text-2xl tracking-tight">Sign in</h2>
-            <p className="text-muted-foreground text-sm">Enter your password to open the console.</p>
-          </div>
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="username">Username</Label>
-              <Input id="username" value="ARTEX" readOnly className="num bg-muted text-muted-foreground" />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                autoFocus
-                autoComplete="current-password"
-              />
-            </div>
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id="agree-terms"
-                checked={agreed}
-                onCheckedChange={(v) => setAgreed(v === true)}
-                className="mt-0.5"
-              />
-              <Label htmlFor="agree-terms" className="font-normal text-muted-foreground text-sm leading-relaxed">
-                I have read and agree to the
-                <button
-                  type="button"
-                  onClick={() => setTermsOpen(true)}
-                  className="mx-0.5 font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  Terms of Use
-                </button>
-              </Label>
-            </div>
-            {error && <p className="text-destructive text-sm">{error}</p>}
-            <Button type="submit" className="w-full" disabled={loading || !password || !agreed}>
-              {loading ? "Signing in..." : "Sign in"}
-            </Button>
-          </form>
+        <PasswordField
+          id="password"
+          name="password"
+          label="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+          required
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Checkbox id="agree-terms" checked={agreed} onCheckedChange={(value) => setAgreed(value === true)} />
+          <Label htmlFor="agree-terms" className="font-normal text-muted-foreground">
+            I agree to the
+          </Label>
+          <button
+            type="button"
+            onClick={() => setTermsOpen(true)}
+            className="rounded-sm text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2"
+          >
+            Terms of Use
+          </button>
         </div>
-      </div>
+        {error && (
+          <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Button type="submit" className="h-11 w-full" disabled={loading || !password || !agreed}>
+          {loading ? "Signing in..." : "Sign in"}
+        </Button>
+      </form>
 
       <Dialog open={termsOpen} onOpenChange={setTermsOpen}>
         <DialogContent className="gap-0 p-0 sm:max-w-2xl">
@@ -386,6 +322,6 @@ export default function LoginPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

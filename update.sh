@@ -45,7 +45,7 @@ update_docker(){
   docker compose pull artex
   info "Rebuilding and starting (artex migrates the schema automatically on restart)…"
   docker compose up -d artex
-  ok "Update complete → http://localhost:8787"
+  ok "Update complete → http://localhost:2705"
   info "View logs: docker compose logs -f artex"
   info "Clean up old images (optional): docker image prune -f"
 }

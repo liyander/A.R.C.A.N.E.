@@ -26,6 +26,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import type {
   InterceptApprovalFilter,
   InterceptApprovalRow,
@@ -714,11 +715,10 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
   latestLoad.current = load;
 
   React.useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), 5000);
+    const stop = startVisiblePolling(load, 5000);
     return () => {
       request.current++;
-      clearInterval(timer);
+      stop();
     };
   }, [load]);
 
@@ -781,7 +781,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <ClipboardListIcon className="size-5 text-muted-foreground" />
-          <h1 className="font-semibold text-xl">{title}</h1>
+          <h1 className="page-title">{title}</h1>
           {pending.length ? <Badge variant="secondary">{pending.length} pending</Badge> : null}
         </div>
         <Button variant="outline" size="sm" onClick={() => void load(true)} disabled={loading || refreshing}>

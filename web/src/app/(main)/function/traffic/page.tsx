@@ -42,6 +42,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import { useStoredSortPreference } from "@/lib/sort-preference";
 import type { TrafficDetail, TrafficExchange, TrafficHost, TrafficResp } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -137,11 +138,13 @@ export default function TrafficPage() {
   const [sort, setSort] = useStoredSortPreference<SortField>(SORT_STORAGE_KEY, SORT_FIELDS, "ts", "desc");
 
   const [traffic, setTraffic] = React.useState<TrafficResp | null>(null);
+  const [trafficError, setTrafficError] = React.useState(false);
   const [selected, setSelected] = React.useState<TrafficExchange | null>(null);
   const [detail, setDetail] = React.useState<TrafficDetail | null>(null);
   const [detailLoading, setDetailLoading] = React.useState(false);
 
   const [hosts, setHosts] = React.useState<TrafficHost[]>([]); // target picker
+  const [hostState, setHostState] = React.useState<"loading" | "ready" | "error">("loading");
   const [selectedHosts, setSelectedHosts] = React.useState<string[]>([]); // checked in picker
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [hostCountSortDirection, setHostCountSortDirection] = React.useState<HostCountSortDirection>("desc");
@@ -200,9 +203,10 @@ export default function TrafficPage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadTick is an explicit manual-refetch trigger.
   React.useEffect(() => {
     let alive = true;
-    const load = () => {
-      api
-        .traffic(page, size, hostQ, method, queryQ, {
+    setTrafficError(false);
+    const load = async () => {
+      try {
+        const result = await api.traffic(page, size, hostQ, method, queryQ, {
           body: bodyQ,
           path: pathQ,
           status: statusFilter,
@@ -210,32 +214,43 @@ export default function TrafficPage() {
           respMax: respMaxQ,
           sort: sort.field,
           order: sort.direction,
-        })
-        .then((r) => {
-          if (alive) setTraffic(r);
-        })
-        .catch(() => {
-          // Keep the last successful snapshot during transient refresh failures.
         });
-      api
-        .trafficHosts()
-        .then((r) => {
-          if (alive) setHosts(r.hosts ?? []);
-        })
-        .catch(() => {
-          // Keep the last successful host list during transient refresh failures.
-        });
+        if (alive) {
+          setTraffic(result);
+          setTrafficError(false);
+        }
+      } catch {
+        if (alive) setTrafficError(true);
+      }
     };
-    load();
-    const t = setInterval(() => {
-      if (page !== 0) return; // only auto-refresh the newest page
-      load();
-    }, 5000);
+    const stop = page === 0 ? startVisiblePolling(load, 5000) : undefined;
+    if (!stop) void load();
     return () => {
       alive = false;
-      clearInterval(t);
+      stop?.();
     };
   }, [page, size, hostQ, method, queryQ, bodyQ, pathQ, statusFilter, respMinQ, respMaxQ, sort, reloadTick]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadTick refreshes host counts after traffic changes.
+  React.useEffect(() => {
+    if (!pickerOpen) return;
+    let active = true;
+    setHostState("loading");
+    const stop = startVisiblePolling(async () => {
+      try {
+        const result = await api.trafficHosts();
+        if (!active) return;
+        setHosts(result.hosts ?? []);
+        setHostState("ready");
+      } catch {
+        if (active) setHostState("error");
+      }
+    }, 15_000);
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [pickerOpen, reloadTick]);
 
   // Delete traffic for the current host filter (substring) or the checked
   // hosts (exact batch), then refetch.
@@ -341,7 +356,7 @@ export default function TrafficPage() {
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Traffic</h1>
+          <h1 className="page-title">Traffic</h1>
           <p className="text-muted-foreground text-sm">Global recording proxy · all HTTP traffic</p>
         </div>
         <div className="flex items-center gap-4 text-sm">
@@ -413,7 +428,9 @@ export default function TrafficPage() {
             </div>
             <div className="max-h-64 overflow-y-auto">
               {hosts.length === 0 ? (
-                <div className="px-3 py-6 text-center text-xs text-muted-foreground">No traffic records</div>
+                <div role="status" className="px-3 py-6 text-center text-xs text-muted-foreground">
+                  {hostState === "loading" ? "Loading hosts…" : hostState === "error" ? "Could not load hosts." : "No traffic records"}
+                </div>
               ) : (
                 sortedHosts.map((h, index) => (
                   <label
@@ -709,7 +726,7 @@ export default function TrafficPage() {
                 {exchanges.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">
-                      {traffic === null ? "Loading…" : "No matching traffic."}
+                      {trafficError ? "Could not load traffic." : traffic === null ? "Loading…" : "No matching traffic."}
                     </TableCell>
                   </TableRow>
                 )}
