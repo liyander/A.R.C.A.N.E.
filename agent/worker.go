@@ -70,6 +70,9 @@ type Worker struct {
 	// extraTools are host-provided tools (e.g. traffic query, oast) appended to
 	// the worker's graph write-back tools.
 	extraTools []actool.CoreTool
+	// peerHelp, when set (council mode), gives the worker the ask_peer tool so it
+	// can consult another council member's model. nil = no council.
+	peerHelp PeerHelper
 	// injectConstraints resolves whether this task's operation constraints get
 	// injected into the worker system prompt. Read per run so the settings toggle
 	// takes effect without rebuilding the agent. nil = inject (default).
@@ -374,6 +377,9 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// then augment with the agent's visible skills/MCP. During the SDK settlement
 	// phase, Bash is hidden via Settlement.DisabledTools (no local gating needed).
 	base := append(tsx.WorkerTools(), w.extraTools...)
+	if w.peerHelp != nil {
+		base = append(base, askPeerTool(w.peerHelp, intent.ID, string(intent.Payload)))
+	}
 	// The worker is deliberately not given MultiEdit/Glob/Grep: precise file edits use Edit, search goes through Bash (grep/find),
 	// narrowing the tool surface and cutting low-value calls. The other SDK default tools (Read/Write/Edit/LS/Bash/Sleep) are as usual.
 	base = append(base, defaultToolsExcept("MultiEdit", "Glob", "Grep")...)

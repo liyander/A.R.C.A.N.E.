@@ -862,13 +862,10 @@ export default function LLMPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <header className="page-header">
         <div>
-          <h1 className="page-title">LLM</h1>
-          <p className="text-muted-foreground text-sm">
-            Format / model / rate limit configurations shared by all agents. Click a card to edit; the star marks the
-            active configuration.
-          </p>
+          <h1 className="page-title">Model profiles</h1>
+          <p className="page-description">Review model settings, rate limits, and the active profile.</p>
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => setPoolOpen(true)}>
@@ -883,7 +880,7 @@ export default function LLMPage() {
             <PlusIcon /> New
           </Button>
         </div>
-      </div>
+      </header>
 
       <Tabs defaultValue="profiles" className="flex-1">
         <TabsList>

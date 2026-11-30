@@ -1352,9 +1352,9 @@ export default function ChatPage() {
     >
       <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(10rem,15rem)_minmax(0,1fr)] gap-3 md:grid-cols-[18rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:gap-4">
         {/* left: conversation list */}
-        <div className="bg-card flex flex-col overflow-hidden rounded-lg border">
+        <aside aria-label="Conversation list" className="bg-card flex flex-col overflow-hidden rounded-lg border">
           <div className="flex flex-col gap-2 border-b p-3">
-            <h1 className="text-base font-semibold">Conversations</h1>
+            <h1 className="record-title">Conversations</h1>
             <Button size="sm" className="w-full" onClick={() => selectConversation(null)}>
               <PlusIcon /> New conversation
             </Button>
@@ -1502,7 +1502,7 @@ export default function ChatPage() {
               )}
             </div>
           </ScrollArea>
-        </div>
+        </aside>
 
         {/* right: chat view */}
         <div className="bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border">

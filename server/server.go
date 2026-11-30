@@ -167,6 +167,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		b := s.agentsForTask(t)
 		return b.pl, b.wk
 	})
+	s.installCouncilHooks() // council mode: per-member workers (no-op for tasks without a council)
 	// Global readiness (Ready()/llm_configured): a global active LLM provider is
 	// installed. Task-level runnability is separate (ReadyFor → the resolver above).
 	s.engine.SetReadiness(func() bool {
@@ -257,6 +258,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	s.restoreTaskRuntimes()
 	go s.reconcileConcurrency()
 	s.startTaskArchiveWorker()
+	if m.pg != nil {
+		s.startCouncilCrossCheck() // council mode: cross-check every finding with a second model
+	}
 	s.wireInterceptReviewer() // LLM fallback approval: commands that match no intercept rule are handed to the model for a verdict
 	return s
 }
@@ -710,6 +714,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Workspace file manager (for workDir)
 	mux.HandleFunc("GET /api/workspace/list", s.wsList)
+	mux.HandleFunc("POST /api/workspace/source-map", s.sourceMap)
 	mux.HandleFunc("GET /api/workspace/read", s.wsRead)
 	mux.HandleFunc("POST /api/workspace/write", s.wsWrite)
 	mux.HandleFunc("POST /api/workspace/mkdir", s.wsMkdir)
@@ -717,8 +722,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/workspace/download", s.wsDownload)
 	mux.HandleFunc("POST /api/workspace/upload", s.wsUpload)
 	mux.HandleFunc("GET /api/tasks/{id}/scope", s.taskScopeList)
+	mux.HandleFunc("GET /api/asvs/catalog", s.asvsCatalog)
+	mux.HandleFunc("GET /api/tasks/{id}/asvs", s.asvsCoverage)
+	mux.HandleFunc("PUT /api/tasks/{id}/asvs", s.asvsCoverage)
+	mux.HandleFunc("GET /api/tasks/{id}/engagement-policy", s.engagementPolicy)
+	mux.HandleFunc("PUT /api/tasks/{id}/engagement-policy", s.engagementPolicy)
 	mux.HandleFunc("POST /api/tasks/{id}/scope", s.taskScopeAdd)
 	mux.HandleFunc("DELETE /api/tasks/{id}/scope/{sid}", s.taskScopeDelete)
+	mux.HandleFunc("GET /api/tasks/{id}/council", s.getTaskCouncil)               // council mode: multi-model team config
+	mux.HandleFunc("PUT /api/tasks/{id}/council", s.putTaskCouncil)
+	mux.HandleFunc("GET /api/tasks/{id}/council/messages", s.listCouncilMessages) // council discussion record
 	mux.HandleFunc("GET /api/tasks/{id}/goals", s.listGoals)                       // goal management: list all goals of this task
 	mux.HandleFunc("POST /api/tasks/{id}/goals", s.addGoal)                        // goal management: a human adds a goal (revives the task)
 	mux.HandleFunc("PATCH /api/tasks/{id}/goals/{gid}", s.editGoal)                // goal management: edit a goal (revives the task)
@@ -763,6 +776,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/export", s.findingsExport)
 	s.registerFindingTraffic(mux)
 	mux.HandleFunc("GET /api/exploration/findings/{id}", s.getFinding)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/exploit", s.findingExploit)
+	mux.HandleFunc("PUT /api/exploration/findings/{id}/exploit", s.findingExploit)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/poc-runs", s.findingPoCRuns)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/poc-runs", s.findingPoCRuns)
+	mux.HandleFunc("PATCH /api/exploration/findings/{id}/poc-runs/{runID}", s.findingPoCVerdict)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/priority", s.findingPriority)
+	mux.HandleFunc("PUT /api/exploration/findings/{id}/priority", s.findingPriority)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/priority/refresh", s.refreshFindingPriority)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/lineage", s.findingLineage)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/deepen", s.deepenFinding)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/retests", s.listFindingRetests)

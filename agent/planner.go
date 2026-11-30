@@ -34,6 +34,7 @@ type Planner struct {
 	proxyCACert       string                                 // recording proxy's CA cert path (HTTPS verify)
 	webSearch         WebSearchOpts                          // web_search tool backend selection (off by default)
 	workDir           string                                 // shared work dir (surfaced in prompt as artifact-output target)
+	council           CouncilPlanning                        // council mode (nil = off): members, agreed plan, intent assignment
 	injectConstraints func() bool                            // resolver: inject task operation constraints into system prompt? (nil = yes)
 	nonStreamingFn    func() bool                            // resolver: use non-streaming (Complete) path? (nil = streaming)
 	noaEnabledFn      func() bool                            // resolver: use experimental noa compaction? (nil = off)
@@ -367,6 +368,9 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	tsx.SetCoverageEnabled(as == nil || as.CoverageEnabled(taskID))
 	tsx.killWork = p.killWork   // enable kill_work tool (nil = unavailable)
 	tsx.steerWork = p.steerWork // enable steer_work tool (nil = unavailable)
+	if p.council != nil {
+		tsx.councilMembers = p.council.Members() // add_intent gains an `assignee` field
+	}
 	if origin, _ := ts.OriginFactID(); origin > 0 {
 		tsx.SetOwnerNode(origin) // planner-side anchors default to the task root (origin fact)
 	}
@@ -393,6 +397,11 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	sysBody := plannerSystem(goal, p.workDir, taskDir)
 	if p.wantConstraints() {
 		sysBody += constraintBlock(ts) // operational constraints (if any) injected into the system prompt to bound exploration
+	}
+	if p.council != nil {
+		if members := p.council.Members(); len(members) > 0 {
+			sysBody += councilPlannerBlock(members, p.council.AgreedPlan(ctx))
+		}
 	}
 	system, boundary := deferredSystem(sysBody, def)
 	// The planner has no wall-clock budget of its own; with a deadline, MaxDuration is clamped to the remaining time, so a running planning round

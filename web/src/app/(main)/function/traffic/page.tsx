@@ -354,10 +354,10 @@ export default function TrafficPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
+      <header className="page-header">
         <div>
           <h1 className="page-title">Traffic</h1>
-          <p className="text-muted-foreground text-sm">Global recording proxy · all HTTP traffic</p>
+          <p className="page-description">Browse recorded HTTP requests and responses.</p>
         </div>
         <div className="flex items-center gap-4 text-sm">
           <span
@@ -376,7 +376,7 @@ export default function TrafficPage() {
             <span className="tabular-nums">{traffic?.count ?? 0}</span> total
           </span>
         </div>
-      </div>
+      </header>
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">

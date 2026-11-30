@@ -222,12 +222,10 @@ export default function AgentsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div className="flex items-start justify-between gap-3">
+      <header className="page-header">
         <div>
-          <h1 className="page-title">Agent</h1>
-          <p className="text-muted-foreground text-sm">
-            Prompts and configuration for built-in agents, plus creating and managing custom chat agents
-          </p>
+          <h1 className="page-title">Agents</h1>
+          <p className="page-description">Review agent profiles and their configuration.</p>
         </div>
         <CreateAgentDialog
           onCreated={(key) => {
@@ -235,7 +233,7 @@ export default function AgentsPage() {
             setEditKey(key);
           }}
         />
-      </div>
+      </header>
 
       <Card>
         <CardHeader>

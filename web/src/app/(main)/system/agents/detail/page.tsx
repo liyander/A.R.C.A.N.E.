@@ -19,17 +19,19 @@ function AgentDetailInner() {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <Button asChild variant="ghost" size="icon-sm">
-          <Link href="/system/agents">
-            <ArrowLeftIcon className="size-4" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="page-title">Agent</h1>
-          <p className="text-muted-foreground font-mono text-xs">{key}</p>
+      <header className="page-header">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button asChild variant="ghost" size="icon-sm">
+            <Link href="/system/agents" aria-label="Back to agents">
+              <ArrowLeftIcon className="size-4" />
+            </Link>
+          </Button>
+          <div>
+            <h1 className="record-title">Agent profile</h1>
+            <p className="page-description wrap-anywhere font-mono">{key}</p>
+          </div>
         </div>
-      </div>
+      </header>
       <div className="flex min-h-0 flex-1 flex-col rounded-lg border">
         <AgentEditor agentKey={key} />
       </div>

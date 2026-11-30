@@ -13,8 +13,8 @@ export const THEME_PRESET_OPTIONS = [
     label: "Arcane",
     value: "default",
     primary: {
-      light: "#3744b8",
-      dark: "#aab5ff",
+      light: "#a43c2b",
+      dark: "#f3a98f",
     },
   },
   { label: "Evergreen", value: "evergreen", primary: { light: "#176344", dark: "#77dfae" } },

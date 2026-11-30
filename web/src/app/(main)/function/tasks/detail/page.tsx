@@ -46,6 +46,7 @@ function LoadingTab() {
 }
 
 const AssetsTab = dynamic(() => import("./_tabs/assets-tab").then((module) => module.AssetsTab), { loading: LoadingTab });
+const CouncilTab = dynamic(() => import("./_tabs/council-tab").then((module) => module.CouncilTab), { loading: LoadingTab });
 const BroadcastTab = dynamic(() => import("./_tabs/broadcast-tab").then((module) => module.BroadcastTab), { loading: LoadingTab });
 const CoverageGraphTab = dynamic(() => import("./_tabs/coverage-graph-tab").then((module) => module.CoverageGraphTab), { loading: LoadingTab });
 const FindingsTab = dynamic(() => import("./_tabs/findings-tab").then((module) => module.FindingsTab), { loading: LoadingTab });
@@ -61,6 +62,7 @@ const TABS = [
   { value: "graph", label: "Exploration graph" },
   { value: "broadcast", label: "Broadcast" },
   { value: "findings", label: "Findings" },
+  { value: "council", label: "Council" },
   { value: "retests", label: "Retests" },
   { value: "assets", label: "Test assets" },
   { value: "coverage", label: "Asset coverage" },
@@ -362,7 +364,7 @@ function TaskDetailInner() {
               <ArrowLeftIcon />
             </Link>
           </Button>
-          <h1 className="min-w-36 flex-1 truncate text-base font-semibold" title={task.name || task.description}>
+          <h1 className="record-title min-w-32 flex-1 truncate" title={task.name || task.description}>
             {task.name || task.description}
           </h1>
           <code className="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground sm:inline">
@@ -435,6 +437,9 @@ function TaskDetailInner() {
         </TabsContent>
         <TabsContent value="findings" className="mt-0">
           <FindingsTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="council" className="mt-0">
+          <CouncilTab taskId={id} />
         </TabsContent>
         <TabsContent value="retests" className="mt-0">
           <RetestsTab key={id} taskId={id} />

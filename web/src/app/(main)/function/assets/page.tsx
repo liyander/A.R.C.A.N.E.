@@ -313,10 +313,11 @@ export default function AssetsPage() {
   );
 
   return (
-    <div className="flex h-[calc(100vh-6rem)] min-h-0 flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <header className="page-header">
         <div>
           <h1 className="page-title">Assets</h1>
+          <p className="page-description">Browse and filter the asset inventory.</p>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm text-muted-foreground">
@@ -332,7 +333,7 @@ export default function AssetsPage() {
           </Button>
           <CompanyDialog onSaved={refresh} />
         </div>
-      </div>
+      </header>
 
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-4">
         <div className="overflow-x-auto overflow-y-hidden">

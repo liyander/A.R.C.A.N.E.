@@ -12,7 +12,7 @@ import (
 
 // Repo is the release source. It is hardcoded rather than configurable: a configurable update source would hand anyone who can edit the config
 // a remote code execution channel, which a penetration testing platform cannot afford to open.
-const Repo = "mhtsec/ARTEX"
+const Repo = "liyander/A.R.C.A.N.E."
 
 // latestURL is GitHub's "latest stable release" endpoint. It skips prereleases and drafts automatically.
 const latestURL = "https://api.github.com/repos/" + Repo + "/releases/latest"

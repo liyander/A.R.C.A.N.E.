@@ -265,12 +265,10 @@ export default function NotifyPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div className="flex items-start justify-between gap-4">
+      <header className="page-header">
         <div>
           <h1 className="page-title">Notifications</h1>
-          <p className="text-muted-foreground text-sm">
-            Send vulnerability alerts to DingTalk / Feishu / WeCom and other channels · Each channel has its own timing and filter rules
-          </p>
+          <p className="page-description">Review alert channels, filters, and delivery history.</p>
         </div>
         {meta && (
           // A div, not a label: Switch has its own aria-label, and wrapping it in a label would neither associate
@@ -285,7 +283,7 @@ export default function NotifyPage() {
             />
           </div>
         )}
-      </div>
+      </header>
 
       {meta && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

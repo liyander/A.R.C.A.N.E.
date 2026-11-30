@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"encoding/json"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -148,6 +149,13 @@ type Engine struct {
 	// (for example an exhausted failover chain) — there is no global-pair fallback.
 	resolve              func(t *Task) (*agent.Planner, *agent.Worker)
 	resolveAuthoritative bool
+
+	// Council mode hooks (nil = off). workerForSlot picks the worker for a named
+	// slot ("work#N") so each council member runs on its own model; minWorkers
+	// raises a task's worker-loop count so every member gets at least one slot.
+	workerForSlot func(t *Task, slot string) *agent.Worker
+	minWorkers    func(t *Task) int
+	slotMember    func(t *Task, slot string) string // member label a slot runs as ("" = no council)
 	// readiness reports whether a global LLM provider is configured — the signal behind
 	// Ready()/the llm_configured indicator. Wired once at startup; nil → not ready.
 	readiness func() bool
@@ -715,6 +723,25 @@ func (e *Engine) SetAuthoritativeAgentResolver(fn func(t *Task) (*agent.Planner,
 	e.resolveAuthoritative = true
 }
 
+// SetCouncilHooks installs the council-mode slot resolver and worker-count floor.
+// Called once at startup.
+func (e *Engine) SetCouncilHooks(workerForSlot func(t *Task, slot string) *agent.Worker, minWorkers func(t *Task) int, slotMember func(t *Task, slot string) string) {
+	e.workerForSlot = workerForSlot
+	e.minWorkers = minWorkers
+	e.slotMember = slotMember
+}
+
+// slotWorker returns the worker a named slot should use: the council member's
+// worker when council mode assigns one, otherwise the task's shared worker.
+func (e *Engine) slotWorker(t *Task, slot string, shared *agent.Worker) *agent.Worker {
+	if shared != nil && e.workerForSlot != nil {
+		if w := e.workerForSlot(t, slot); w != nil {
+			return w
+		}
+	}
+	return shared
+}
+
 // snapshotFor returns the planner/worker a task should run on, from the task-router
 // resolver. nil,nil means the task is deliberately unavailable (e.g. an exhausted
 // failover chain); there is no global-pair fallback.
@@ -747,6 +774,11 @@ func (e *Engine) ReadyFor(t *Task) bool {
 // automatically once LLM is set from the UI).
 func (e *Engine) Run(ctx context.Context, t *Task) {
 	workers := e.m.Workers()
+	if e.minWorkers != nil {
+		if n := e.minWorkers(t); n > workers {
+			workers = n // council mode: every member gets at least one worker slot
+		}
+	}
 	e.deleteMu.RLock()
 	if e.IsDeleting(t.ID) {
 		e.deleteMu.RUnlock()
@@ -927,6 +959,7 @@ func (e *Engine) workerLoop(ctx context.Context, t *Task, name string) {
 			}
 			continue
 		}
+		worker = e.slotWorker(t, name, worker)
 		if e.IsPaused(t.ID) {
 			if sleepCtx(ctx, 1000*time.Millisecond) {
 				return
@@ -1236,10 +1269,43 @@ func sleepCtx(ctx context.Context, d time.Duration) (done bool) {
 
 func (e *Engine) claimNext(t *Task, name string) *db.Node {
 	fr, _ := t.Store.Frontier(20)
+	if e.slotMember != nil {
+		if me := e.slotMember(t, name); me != "" {
+			fr = councilClaimOrder(fr, me, time.Now())
+		}
+	}
 	for _, in := range fr {
 		if ok, _ := t.Store.ClaimIntent(in.ID, name); ok {
 			return in
 		}
 	}
 	return nil
+}
+
+// councilAssignmentWait is how long an intent assigned to one council member
+// waits for that member before any idle member may take it, so a busy or slow
+// member never stalls the task.
+const councilAssignmentWait = 3 * time.Minute
+
+// councilClaimOrder reorders the frontier for a council worker running as `me`:
+// intents assigned to me first, then unassigned ones, then intents assigned to
+// other members that have waited longer than councilAssignmentWait. Other
+// members' fresher intents are left for them. Order within a group is kept.
+func councilClaimOrder(fr []*db.Node, me string, now time.Time) []*db.Node {
+	var mine, open, stale []*db.Node
+	for _, in := range fr {
+		var p struct {
+			Assignee string `json:"assignee"`
+		}
+		_ = json.Unmarshal(in.Payload, &p)
+		switch {
+		case p.Assignee == "":
+			open = append(open, in)
+		case strings.EqualFold(p.Assignee, me):
+			mine = append(mine, in)
+		case now.Sub(in.CreatedAt) > councilAssignmentWait:
+			stale = append(stale, in)
+		}
+	}
+	return append(append(mine, open...), stale...)
 }

@@ -236,8 +236,9 @@ export function UpdateCard() {
         {info?.error && (
           <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
             <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-            Unable to reach GitHub: {info.error}
-            {" "}Configure a global proxy above and try again.
+            {info.error.includes("has not published any stable release")
+              ? info.error
+              : `Update check failed: ${info.error}`}
           </p>
         )}
 

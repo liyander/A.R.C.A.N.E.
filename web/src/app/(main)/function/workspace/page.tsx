@@ -171,7 +171,12 @@ export default function WorkspacePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="page-title">Workspace files</h1>
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Workspace files</h1>
+          <p className="page-description">Browse files and folders in the workspace.</p>
+        </div>
+      </header>
       {/* Header: breadcrumbs + actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1 text-sm">

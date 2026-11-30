@@ -9,11 +9,15 @@ package guard
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"regexp"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/norma/hook"
 )
@@ -34,6 +38,7 @@ type Guard struct {
 	attrib      map[string]int // failure attribution counts (Observer / G5)
 	reg         *hook.Registry
 	interceptor *intercept.Interceptor // optional; nil disables user-configured rules
+	policyDB    *db.DB
 }
 
 // New creates a Guard without user-configured intercept rules (used for pentest
@@ -53,6 +58,9 @@ func newGuard(ic *intercept.Interceptor) *Guard {
 
 // Hooks returns the hook registry to attach to an agent session.
 func (g *Guard) Hooks() *hook.Registry { return g.reg }
+
+// SetEngagementPolicyDB enables task-level rules for every tool call in this guard.
+func (g *Guard) SetEngagementPolicyDB(d *db.DB) { g.policyDB = d }
 
 func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 	// Extract the shell-command surface for the audit log: Bash + the interactive-shell
@@ -74,8 +82,82 @@ func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 		_ = json.Unmarshal(ev.Input, &in)
 		cmd = in.Text
 	}
+	if reason := g.engagementBlock(ctx, ev); reason != "" {
+		return g.block(ev.ToolName, systemBlockMessage(reason), cmd)
+	}
 	g.record(ev.ToolName, "allow", "", cmd)
 	return g.applyIntercept(ctx, ev)
+}
+
+func (g *Guard) engagementBlock(ctx context.Context, ev hook.Event) string {
+	if g.policyDB == nil {
+		return ""
+	}
+	id, err := strconv.ParseInt(intercept.TaskIDFromContext(ctx), 10, 64)
+	if err != nil || id <= 0 {
+		return ""
+	}
+	p, err := g.policyDB.GetEngagementPolicy(ctx, id)
+	if err == sql.ErrNoRows {
+		return ""
+	}
+	if err != nil {
+		return "engagement policy unavailable"
+	}
+	readOnly := ev.ToolName == "inframap" || ev.ToolName == "appmap" || ev.ToolName == "source_map" || ev.ToolName == "asvs_catalog" || ev.ToolName == "task_asvs_coverage" || ev.ToolName == "finding_priority" || ev.ToolName == "engagement_policy"
+	metadataAction := ev.ToolName == "set_task_asvs_coverage" || ev.ToolName == "set_finding_priority_context" || ev.ToolName == "save_finding_poc" || ev.ToolName == "validate_finding_poc"
+	now := time.Now()
+	if !readOnly && (p.StartsAt != nil && now.Before(*p.StartsAt) || p.EndsAt != nil && now.After(*p.EndsAt)) {
+		return "outside the engagement test window"
+	}
+	if len(p.AllowedTools) > 0 {
+		ok := false
+		for _, name := range p.AllowedTools {
+			if name == ev.ToolName {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			return "tool is not permitted by the engagement policy"
+		}
+	}
+	input := strings.ToLower(string(ev.Input))
+	for _, target := range p.ExcludedTargets {
+		if targetMentioned(input, target) {
+			return "target is excluded by the engagement policy"
+		}
+	}
+	if (len(p.AllowedTargets) > 0 || len(p.ExcludedTargets) > 0) && !readOnly && !metadataAction {
+		// Shells can hide destinations in variables or session state. Require structured tools for target-restricted work.
+		switch ev.ToolName {
+		case "Bash", "shell_open", "shell_send":
+			return "shell execution is unavailable with target restrictions"
+		}
+	}
+	if len(p.AllowedTargets) > 0 && !readOnly && !metadataAction {
+		allowed := false
+		for _, target := range p.AllowedTargets {
+			if targetMentioned(input, target) {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return "tool input does not name an allowed target"
+		}
+	}
+	return ""
+}
+
+func targetMentioned(input, target string) bool {
+	target = strings.ToLower(strings.TrimSpace(target))
+	if target == "" {
+		return false
+	}
+	escaped := regexp.QuoteMeta(target)
+	re, err := regexp.Compile(`(^|[^a-z0-9_.-])` + escaped + `($|[^a-z0-9_.-])`)
+	return err == nil && re.MatchString(input)
 }
 
 // applyIntercept evaluates user-configured intercept rules against the tool call.

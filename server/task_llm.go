@@ -27,6 +27,11 @@ type taskAgentBundle struct {
 	pl             *agent.Planner
 	wk             *agent.Worker
 	main           *agent.MainAgent
+
+	// Council mode (nil/empty when off): the task's council config and one
+	// worker per member profile. Worker slot work#N runs on members[(N-1)%len].
+	council *db.TaskCouncil
+	members []*councilMember
 }
 
 type llmAuditProfile struct {
@@ -51,6 +56,18 @@ type taskLLMRuntime struct {
 	s        *Server
 	taskID   string
 	agentKey string
+	// pinnedProfile, when >0, pins this runtime to one LLM profile ahead of every
+	// other source (council mode: each member's worker runs on its own profile).
+	// If the profile can't be built it falls back to the normal precedence.
+	pinnedProfile int64
+}
+
+// pinned returns the pinned profile's provider when this runtime has one.
+func (r *taskLLMRuntime) pinned() (llm.Provider, agent.Config, bool) {
+	if r.pinnedProfile <= 0 {
+		return nil, agent.Config{}, false
+	}
+	return r.s.providerForProfile(r.pinnedProfile)
 }
 
 type taskLLMError struct {
@@ -122,6 +139,11 @@ func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
 	r.s.syncTaskLLMState(pt)
 	t, _ := r.s.m.Task(r.taskID)
 	sel := taskLLMSelection{task: t, revision: pt.LLMChainRevision}
+	if prov, cfg, ok := r.pinned(); ok {
+		// profileID stays 0: a pinned member never advances the task's failover chain.
+		sel.provider, sel.retry = prov, cfg.Retry
+		return sel, nil
+	}
 	if prov, cfg, ok := r.s.agentBindingProvider(r.agentKey); ok {
 		sel.provider, sel.retry = prov, cfg.Retry
 		return sel, nil
@@ -159,6 +181,9 @@ func (r *taskLLMRuntime) activeCfg() (agent.Config, bool) {
 	pt, err := r.s.m.pg.GetTask(taskNum)
 	if err != nil || pt == nil {
 		return agent.Config{}, false
+	}
+	if _, cfg, ok := r.pinned(); ok {
+		return cfg, true
 	}
 	if _, cfg, ok := r.s.agentBindingProvider(r.agentKey); ok {
 		return cfg, true
@@ -454,6 +479,9 @@ func isRetryableStreamError(err error) bool {
 // CompactionWindow mirrors current()'s precedence so the context window always
 // matches the provider the role will actually stream on.
 func (r *taskLLMRuntime) CompactionWindow() int {
+	if _, cfg, ok := r.pinned(); ok {
+		return cfg.CompactionWindow()
+	}
 	if _, cfg, ok := r.s.agentBindingProvider(r.agentKey); ok {
 		return cfg.CompactionWindow()
 	}
@@ -560,17 +588,7 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	workerRuntime := &taskLLMRuntime{s: s, taskID: t.ID, agentKey: "worker"}
 	mainRuntime := &taskLLMRuntime{s: s, taskID: t.ID, agentKey: "mainagent"}
 	tx := transcript.NewStore(filepath.Join(s.m.dir, "transcripts"))
-	window := workerRuntime.CompactionWindow()
-	wk := agent.NewWorker(workerRuntime, "task-router", s.m.dir, tx, window, s.agentMaxTurns("worker"))
-	wk.SetFindingRecorder(s.evidenceStore())
-	wk.SetCompactionWindowResolver(workerRuntime.CompactionWindow)
-	wk.SetNonStreaming(workerRuntime.nonStreaming) // follows the streaming switch of the task's currently active profile (read every round)
-	wk.SetMaxTokens(workerRuntime.maxTokens)       // likewise, the output cap follows the currently active profile
-	wk.SetNoaEnabled(s.m.NoaCompactionEnabled)     // experimental: noa context compaction (platform-level switch, read every run)
-	wk.SetRunTimeout(time.Duration(s.agentRunSeconds("worker")) * time.Second)
-	wk.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
-	wk.SetWebSearch(s.webSearchFor("worker"))
-	wk.SetConstraintInject(s.constraintInjectWorker) // operating-constraint injection into the worker (configurable, on by default)
+	wk := s.newTaskWorker(workerRuntime, tx)
 	pl := agent.NewPlanner(plannerRuntime, "task-router", s.m.dir, tx, plannerRuntime.CompactionWindow(), s.agentMaxTurns("planner"))
 	pl.SetFindingRecorder(s.evidenceStore())
 	pl.SetCompactionWindowResolver(plannerRuntime.CompactionWindow)
@@ -599,8 +617,25 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 		runtime: goalRuntime, plannerRuntime: plannerRuntime, workerRuntime: workerRuntime,
 		mainRuntime: mainRuntime, pl: pl, wk: wk, main: main,
 	}
+	s.attachCouncil(t, bundle, tx) // council mode: one worker per member profile (no-op when off)
 	s.taskAgents[t.ID] = bundle
 	return bundle
+}
+
+// newTaskWorker builds a task worker on the given runtime with the standard
+// worker settings. Council mode calls it once per member profile.
+func (s *Server) newTaskWorker(rt *taskLLMRuntime, tx *transcript.Store) *agent.Worker {
+	wk := agent.NewWorker(rt, "task-router", s.m.dir, tx, rt.CompactionWindow(), s.agentMaxTurns("worker"))
+	wk.SetFindingRecorder(s.evidenceStore())
+	wk.SetCompactionWindowResolver(rt.CompactionWindow)
+	wk.SetNonStreaming(rt.nonStreaming) // follows the streaming switch of the task's currently active profile (read every round)
+	wk.SetMaxTokens(rt.maxTokens)       // likewise, the output cap follows the currently active profile
+	wk.SetNoaEnabled(s.m.NoaCompactionEnabled)
+	wk.SetRunTimeout(time.Duration(s.agentRunSeconds("worker")) * time.Second)
+	wk.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
+	wk.SetWebSearch(s.webSearchFor("worker"))
+	wk.SetConstraintInject(s.constraintInjectWorker) // operating-constraint injection into the worker (configurable, on by default)
+	return wk
 }
 
 func (s *Server) syncTaskLLMState(pt *db.Task) {

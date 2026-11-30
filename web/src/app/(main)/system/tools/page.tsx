@@ -401,10 +401,10 @@ export default function ToolsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <header className="page-header">
         <div>
           <h1 className="page-title">Tools</h1>
-          <p className="text-muted-foreground text-sm">System tool descriptions/bindings, plus custom tools (command/script/http)</p>
+          <p className="page-description">Review tool definitions and bindings.</p>
         </div>
         <div className="relative w-64">
           <SearchIcon className="text-muted-foreground absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
@@ -415,7 +415,7 @@ export default function ToolsPage() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-      </div>
+      </header>
 
       <Tabs defaultValue="system">
         <TabsList>

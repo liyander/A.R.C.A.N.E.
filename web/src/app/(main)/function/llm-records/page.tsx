@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import {
-  RadioIcon,
   SearchIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -257,13 +256,15 @@ export default function LLMRecordsPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <RadioIcon className="h-5 w-5 text-muted-foreground" />
-          <h1 className="page-title">LLM recordings</h1>
-          <Badge variant="secondary">{total}</Badge>
+      <header className="page-header">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="page-title">LLM recordings</h1>
+            <Badge variant="secondary">{total}</Badge>
+          </div>
+          <p className="page-description">Inspect recorded model requests and responses.</p>
         </div>
-      </div>
+      </header>
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">

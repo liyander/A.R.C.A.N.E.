@@ -177,15 +177,12 @@ export default function AssetInterceptPage() {
   return (
     <div className="flex flex-1 flex-col gap-5 p-6">
       {/* header */}
-      <div className="flex items-center gap-2.5">
-        <BanIcon className="h-5 w-5 shrink-0" />
+      <header className="page-header">
         <div>
-          <h1 className="page-title">Asset intercept</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Global asset blocklist: matching domains / IPs / URLs / ranges are intercepted and no actions are run against them
-          </p>
+          <h1 className="page-title">Asset blocking</h1>
+          <p className="page-description">Review which domains, addresses, and URLs are blocked.</p>
         </div>
-      </div>
+      </header>
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">

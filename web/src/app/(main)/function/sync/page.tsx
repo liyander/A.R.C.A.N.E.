@@ -35,11 +35,11 @@ const ASSET_TYPES: { key: string; label: string }[] = [
 
 export default function AssetSyncPage() {
   return (
-    <div className="p-4 md:p-6">
-      <div className="mb-4">
+    <div className="min-w-0">
+      <header className="page-header mb-4">
         <h1 className="page-title">Asset sync</h1>
-        <p className="text-muted-foreground text-sm">Sync assets from external data sources into the inventory</p>
-      </div>
+        <p className="page-description">Review the available sources and sync history.</p>
+      </header>
       <Tabs defaultValue="scopesentry">
         <TabsList>
           <TabsTrigger value="scopesentry">ScopeSentry</TabsTrigger>

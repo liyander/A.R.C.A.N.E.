@@ -256,10 +256,10 @@ export default function SystemSettingsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div>
+      <header className="page-header">
         <h1 className="page-title">System settings</h1>
-        <p className="text-muted-foreground text-sm">Global runtime switches</p>
-      </div>
+        <p className="page-description">Review workspace defaults and service settings.</p>
+      </header>
 
       {/* Columns rather than grid: the web search card is several times taller than the others, and its height varies
           with the selected backend (the brave/tavily key inputs render conditionally). A grid would stretch the whole

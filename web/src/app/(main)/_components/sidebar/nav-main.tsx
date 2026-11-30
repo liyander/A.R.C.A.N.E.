@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { startVisiblePolling } from "@/lib/visible-polling";
 
@@ -86,7 +86,28 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
 }
 
 export function NavMain({ items }: NavMainProps) {
-  const activeUrl = getActiveNavLink(usePathname(), items)?.url;
+  const pathname = usePathname();
+  const activeUrl = getActiveNavLink(pathname, items)?.url;
+  const { state, isMobile } = useSidebar();
+  const [filter, setFilter] = React.useState({ pathname, value: "" });
+  const filterInput = React.useRef<HTMLInputElement>(null);
+  const value = filter.pathname === pathname ? filter.value : "";
+  const terms = (isMobile || state === "expanded" ? value : "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const filtering = terms.length > 0;
+  const sections = items.map((group) => ({
+    group,
+    links: group.items.filter((item) => {
+      const titles = [item.title, ...(item.subItems?.map((sub) => sub.title) ?? [])];
+      return titles.some((title) => {
+        const label = `${group.label ?? ""} ${title}`.toLowerCase();
+        return terms.every((term) => label.includes(term));
+      });
+    }),
+  }));
+
+  function updateFilter(next: string) {
+    setFilter({ pathname, value: next });
+  }
 
   const isItemActive = (item: NavMainItem) => {
     if (hasSubItems(item)) {
@@ -106,29 +127,121 @@ export function NavMain({ items }: NavMainProps) {
 
   return (
     <>
-      {items.map((group) => (
-        <SidebarGroup key={group.id}>
-          {group.label && (
-            <SidebarGroupLabel className="font-semibold group-data-[collapsible=icon]:pointer-events-none">
-              {group.label}
-            </SidebarGroupLabel>
+      <div
+        data-navigation-filter
+        className="sticky top-0 z-10 bg-sidebar px-3 pt-3 pb-2 group-data-[collapsible=icon]:hidden"
+      >
+        <div className="relative flex items-center">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2.5 size-3.5 text-sidebar-foreground/70"
+          />
+          <input
+            ref={filterInput}
+            type="search"
+            aria-label="Filter navigation"
+            placeholder="Filter pages"
+            value={value}
+            onChange={(event) => updateFilter(event.target.value)}
+            className="h-9 w-full min-w-0 appearance-none rounded-md border border-sidebar-border bg-sidebar-accent/35 pr-8 pl-8 text-base text-sidebar-foreground outline-none placeholder:text-sidebar-foreground/65 focus-visible:border-sidebar-ring md:text-sm [&::-webkit-search-cancel-button]:hidden"
+          />
+          {value && (
+            <button
+              type="button"
+              aria-label="Clear navigation filter"
+              className="absolute right-1 grid size-7 place-items-center rounded-sm text-sidebar-foreground/75 hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-ring"
+              onClick={() => {
+                updateFilter("");
+                filterInput.current?.focus();
+              }}
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </button>
           )}
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {group.items.map((item) => (
-                <NavItem
-                  key={item.id}
-                  item={item}
-                  isItemActive={isItemActive}
-                  isSubItemActive={isSubItemActive}
-                  isSubmenuOpen={isSubmenuOpen}
-                />
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      ))}
+        </div>
+      </div>
+      {filtering && sections.every(({ links }) => links.length === 0) && (
+        <p role="status" className="px-4 py-5 text-sm text-sidebar-foreground/75">
+          No matching pages
+        </p>
+      )}
+      {sections.map(({ group, links }) => {
+        if (links.length === 0) return null;
+        const containsCurrentPage = group.items.some(isItemActive);
+        return (
+          <NavSection
+            key={`${group.id}:${group.collapsible && containsCurrentPage ? activeUrl : ""}`}
+            group={group}
+            defaultOpen={containsCurrentPage}
+            forceOpen={filtering}
+          >
+            {links.map((item) => (
+              <NavItem
+                key={item.id}
+                item={item}
+                isItemActive={isItemActive}
+                isSubItemActive={isSubItemActive}
+                isSubmenuOpen={filtering ? () => true : isSubmenuOpen}
+              />
+            ))}
+          </NavSection>
+        );
+      })}
     </>
+  );
+}
+
+function NavSection({
+  group,
+  defaultOpen,
+  forceOpen,
+  children,
+}: {
+  group: NavGroup;
+  defaultOpen: boolean;
+  forceOpen: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = React.useState(defaultOpen);
+  const contentId = React.useId();
+
+  function toggleGroup() {
+    setOpen(!open);
+    if (!open) {
+      requestAnimationFrame(() => {
+        document.getElementById(contentId)?.querySelector("a")?.scrollIntoView({ block: "nearest" });
+      });
+    }
+  }
+
+  return (
+    <SidebarGroup className="sidebar-navigation-group px-2.5 py-2 not-first:border-t not-first:border-sidebar-border/70">
+      {group.label &&
+        (group.collapsible && !forceOpen ? (
+          <SidebarGroupLabel
+            asChild
+            className="mb-1 w-full justify-between px-2.5 font-semibold text-sidebar-foreground/75! hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden"
+          >
+            <button type="button" aria-expanded={open} aria-controls={contentId} onClick={toggleGroup}>
+              {group.label}
+              <ChevronDown
+                aria-hidden="true"
+                className={cn("size-4 transition-transform motion-reduce:transition-none", open && "rotate-180")}
+              />
+            </button>
+          </SidebarGroupLabel>
+        ) : (
+          <SidebarGroupLabel className="mb-1 px-2.5 font-semibold text-sidebar-foreground/75! group-data-[collapsible=icon]:hidden">
+            {group.label}
+          </SidebarGroupLabel>
+        ))}
+      <SidebarGroupContent
+        id={contentId}
+        className={cn(group.collapsible && !open && !forceOpen && "hidden group-data-[collapsible=icon]:block")}
+      >
+        <SidebarMenu className="gap-0.5">{children}</SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
   );
 }
 
@@ -176,9 +289,21 @@ function InterceptPendingBadge() {
   }, []);
   if (count === 0) return null;
   return (
-    <SidebarMenuBadge className="flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm ring-1 ring-amber-400/40">
-      {count > 99 ? "99+" : count}
-    </SidebarMenuBadge>
+    <>
+      <SidebarMenuBadge
+        aria-hidden="true"
+        className="top-1/2 right-2 h-5 min-w-5 -translate-y-1/2 rounded-full bg-sidebar-primary/15 px-1.5 text-[10px] font-semibold text-sidebar-primary peer-data-[size=default]/menu-button:top-1/2"
+      >
+        {count > 99 ? "99+" : count}
+      </SidebarMenuBadge>
+      <span
+        aria-hidden="true"
+        className="sidebar-approval-dot pointer-events-none absolute top-0.5 hidden size-2 rounded-full bg-amber-500 ring-2 ring-sidebar group-data-[collapsible=icon]:block"
+      />
+      <span className="sr-only">
+        {count} pending {count === 1 ? "approval" : "approvals"}
+      </span>
+    </>
   );
 }
 
@@ -192,7 +317,10 @@ function NavLinkItem({ item, isActive, showIconFallback }: NavLinkItemProps) {
         aria-disabled={item.disabled}
         tooltip={item.title}
         isActive={isActive}
-        className="h-9 gap-2.5 rounded-lg px-2.5 text-sidebar-foreground/85 data-active:text-sidebar-primary max-md:h-11"
+        className={cn(
+          "sidebar-navigation-link h-9 gap-2.5 rounded-md px-2.5 text-sidebar-foreground/90 data-active:text-sidebar-primary data-active:before:bg-sidebar-primary max-md:h-11",
+          item.id === "approvals" && "pr-11",
+        )}
       >
         <Link
           prefetch={false}
@@ -203,7 +331,7 @@ function NavLinkItem({ item, isActive, showIconFallback }: NavLinkItemProps) {
           onClick={() => setOpenMobile(false)}
         >
           <NavLinkIcon item={item} showFallback={showIconFallback} />
-          <span>{item.title}</span>
+          <span className="group-data-[collapsible=icon]:sr-only">{item.title}</span>
         </Link>
       </SidebarMenuButton>
       {item.id === "approvals" ? <InterceptPendingBadge /> : <NavItemBadge badge={item.badge} />}
@@ -232,9 +360,16 @@ function NavDropdownItem({ item, isActive, isSubItemActive }: NavDropdownItemPro
     <SidebarMenuItem>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <SidebarMenuButton tooltip={item.title} isActive={isActive} disabled={item.disabled}>
+          <SidebarMenuButton
+            tooltip={item.title}
+            aria-label={item.title}
+            aria-haspopup="menu"
+            isActive={isActive}
+            disabled={item.disabled}
+            className="sidebar-navigation-link h-9 gap-2.5 rounded-md px-2.5 text-sidebar-foreground/90 data-active:text-sidebar-primary"
+          >
             {Icon ? <Icon /> : <CollapsedIconFallback title={item.title} />}
-            <span>{item.title}</span>
+            <span className="group-data-[collapsible=icon]:sr-only">{item.title}</span>
           </SidebarMenuButton>
         </DropdownMenuTrigger>
 
@@ -273,7 +408,12 @@ function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive }: Na
     <Collapsible asChild defaultOpen={defaultOpen} className="group/collapsible">
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
-          <SidebarMenuButton tooltip={item.title} isActive={isActive} disabled={item.disabled}>
+          <SidebarMenuButton
+            tooltip={item.title}
+            isActive={isActive}
+            disabled={item.disabled}
+            className="sidebar-navigation-link h-9 gap-2.5 rounded-md px-2.5 text-sidebar-foreground/90 data-active:text-sidebar-primary"
+          >
             {Icon && <Icon />}
             <span>{item.title}</span>
             <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
@@ -298,6 +438,7 @@ function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive }: Na
                       href={subItem.url}
                       target={subItem.newTab ? "_blank" : undefined}
                       rel={subItem.newTab ? "noreferrer" : undefined}
+                      aria-current={isSubItemActive(subItem.url) ? "page" : undefined}
                     >
                       {SubIcon && <SubIcon />}
                       <span>{subItem.title}</span>

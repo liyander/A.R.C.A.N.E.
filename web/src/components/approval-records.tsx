@@ -776,20 +776,23 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
       ...row,
     }));
   const title = taskId ? "Intercept approvals" : "Approval records";
+  const Heading = taskId ? "h2" : "h1";
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <ClipboardListIcon className="size-5 text-muted-foreground" />
-          <h1 className="page-title">{title}</h1>
-          {pending.length ? <Badge variant="secondary">{pending.length} pending</Badge> : null}
+      <header className="page-header">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <ClipboardListIcon aria-hidden="true" className="size-5 text-muted-foreground" />
+            <Heading className={taskId ? "record-title" : "page-title"}>{title}</Heading>
+            {pending.length ? <Badge variant="secondary">{pending.length} pending</Badge> : null}
+          </div>
+          <p className="page-description">Review pending requests and past approval decisions.</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load(true)} disabled={loading || refreshing}>
           <RefreshCwIcon data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
           Refresh
         </Button>
-      </div>
-      <p className="text-muted-foreground text-sm">Expand a record to see the tool request and verdict, plus the context and execution result at the time.</p>
+      </header>
       <FieldGroup className="flex-row flex-wrap items-end gap-3" aria-label="Approval record filters">
         <Field className="w-full sm:w-40">
           <FieldLabel htmlFor={`${filterID}-status`}>Approval status</FieldLabel>

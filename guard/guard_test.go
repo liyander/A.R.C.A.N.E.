@@ -37,3 +37,19 @@ func TestPreToolUsePassthrough(t *testing.T) {
 }
 
 var _ = hook.PreToolUse
+
+func TestTargetMentionedDoesNotMatchHostSuffix(t *testing.T) {
+	for _, tc := range []struct {
+		input, target string
+		want          bool
+	}{
+		{`{"url":"https://example.com/path"}`, "example.com", true},
+		{`{"url":"https://example.com.evil/path"}`, "example.com", false},
+		{`{"url":"https://sub.example.com/path"}`, "example.com", false},
+		{`{"url":"https://example.com"}`, "example.com", true},
+	} {
+		if got := targetMentioned(tc.input, tc.target); got != tc.want {
+			t.Errorf("targetMentioned(%q,%q)=%v, want %v", tc.input, tc.target, got, tc.want)
+		}
+	}
+}

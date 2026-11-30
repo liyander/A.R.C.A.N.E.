@@ -8,6 +8,9 @@ import type { ChatMention } from "@/lib/chat-mentions";
 import { http, post } from "@/lib/http";
 import type {
   ActiveFindingRetest,
+  CouncilMessage,
+  TaskCouncilConfig,
+  TaskCouncilState,
   Activity,
   Agent,
   AgentDetail,
@@ -36,6 +39,8 @@ import type {
   ExplorationNodePage,
   ExplorationNodeQuery,
   Finding,
+  FindingExploit,
+  FindingPoCRun,
   FindingAssetTree,
   FindingDeepenResponse,
   FindingGroupsPage,
@@ -590,6 +595,16 @@ export const api = {
     get<Finding>(
       `/exploration/findings/${id}${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`,
     ),
+  findingExploit: (id: string, contextTaskId?: string) =>
+    get<FindingExploit>(`/exploration/findings/${encodeURIComponent(id)}/exploit${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`),
+  saveFindingExploit: (id: string, draft: FindingExploit, contextTaskId?: string) =>
+    put<FindingExploit>(`/exploration/findings/${encodeURIComponent(id)}/exploit${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`, draft),
+  findingPoCRuns: (id: string, contextTaskId?: string) =>
+    get<FindingPoCRun[]>(`/exploration/findings/${encodeURIComponent(id)}/poc-runs${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`),
+  runFindingPoC: (id: string, artifactPath: string, contextTaskId?: string) =>
+    post<FindingPoCRun>(`/exploration/findings/${encodeURIComponent(id)}/poc-runs${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`, {artifact_path: artifactPath}),
+  setFindingPoCVerdict: (id: string, runId: number, verdict: "unconfirmed" | "confirmed" | "rejected", contextTaskId?: string) =>
+    http<{ok:boolean}>(`/exploration/findings/${encodeURIComponent(id)}/poc-runs/${runId}${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`, {method:"PATCH", body:JSON.stringify({verdict})}),
   findingTraffic: (id: string, contextTask?: string) =>
     get<FindingTraffic>(
       `/exploration/findings/${id}/traffic${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
@@ -943,6 +958,14 @@ export const api = {
       session_header_key,
     }),
   llmProfiles: () => get<{ profiles: LLMProfile[] }>("/llm/profiles").then((r) => arr(r.profiles)),
+  // Council mode: several LLM profiles work one task together (see server/council.go).
+  taskCouncil: (taskId: string) => get<TaskCouncilState>(`/tasks/${taskId}/council`),
+  saveTaskCouncil: (taskId: string, council: TaskCouncilConfig) =>
+    put<TaskCouncilState>(`/tasks/${taskId}/council`, council),
+  councilMessages: (taskId: string, after = 0) =>
+    get<{ messages: CouncilMessage[] | null }>(`/tasks/${taskId}/council/messages${after > 0 ? `?after=${after}` : ""}`).then((r) =>
+      arr(r.messages),
+    ),
   saveLLMProfile: (p: {
     id?: number; // omit/0 = create; set = update that profile
     name: string;

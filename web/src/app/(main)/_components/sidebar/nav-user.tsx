@@ -26,10 +26,12 @@ export function NavUser({
     readonly name: string;
     readonly email: string;
     readonly avatar: string;
+    readonly role: string;
   };
 }) {
   const { isMobile } = useSidebar();
   const [pwOpen, setPwOpen] = React.useState(false);
+  const accountDetail = user.email || (user.name.toLowerCase() !== user.role.toLowerCase() ? user.role : "");
 
   function handleLogout() {
     auth.clearToken();
@@ -45,17 +47,26 @@ export function NavUser({
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              aria-label="Sidebar account options"
+              tooltip="Account options"
+              className="rounded-lg border border-sidebar-border bg-sidebar-accent/35 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-transparent"
             >
-              <Avatar className="h-8 w-8 rounded-lg grayscale">
-                <AvatarImage src={user.avatar || undefined} alt={user.name} />
-                <AvatarFallback className="rounded-lg">{getInitials(user.name)}</AvatarFallback>
+              <Avatar className="size-8 shrink-0 group-data-[collapsible=icon]:size-7">
+                <AvatarImage src={user.avatar || undefined} alt="" />
+                <AvatarFallback className="bg-sidebar-primary/15 font-semibold text-sidebar-primary">
+                  {getInitials(user.name)}
+                </AvatarFallback>
               </Avatar>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{user.name}</span>
-                <span className="truncate text-muted-foreground text-xs">{user.email}</span>
+              <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+                <span className="truncate font-semibold">{user.name}</span>
+                {accountDetail && (
+                  <span className="truncate text-xs text-sidebar-foreground/65 capitalize">{accountDetail}</span>
+                )}
               </div>
-              <EllipsisVertical className="ml-auto size-4" />
+              <EllipsisVertical
+                aria-hidden="true"
+                className="ml-auto size-4 text-sidebar-foreground/65 group-data-[collapsible=icon]:hidden"
+              />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -72,7 +83,9 @@ export function NavUser({
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{user.name}</span>
-                  <span className="truncate text-muted-foreground text-xs">{user.email}</span>
+                  {accountDetail && (
+                    <span className="truncate text-xs text-muted-foreground capitalize">{accountDetail}</span>
+                  )}
                 </div>
               </div>
             </DropdownMenuLabel>

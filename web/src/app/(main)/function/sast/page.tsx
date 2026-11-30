@@ -109,16 +109,11 @@ export default function SastPage() {
   const unverified = items?.filter((i) => i.status === "unverified").length ?? 0;
 
   return (
-    <div className="flex flex-col gap-4 p-4 lg:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col gap-4">
+      <header className="page-header">
         <div>
-          <h1 className="page-title flex items-center gap-2">
-            <FileCode2Icon className="size-5 text-primary" /> Code Security
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            Import static-analysis (SARIF) results and link each code flaw to the runtime finding that proves it is
-            exploitable.
-          </p>
+          <h1 className="page-title flex items-center gap-2"><FileCode2Icon className="size-5 text-primary" /> Code security</h1>
+          <p className="page-description">Import SARIF reports and review related findings.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -174,7 +169,7 @@ export default function SastPage() {
             <DownloadIcon /> Export SARIF
           </Button>
         </div>
-      </div>
+      </header>
 
       {items && (
         <div className="flex gap-2 text-sm">

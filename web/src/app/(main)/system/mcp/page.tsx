@@ -361,10 +361,10 @@ export default function MCPPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div>
-        <h1 className="page-title">MCP</h1>
-        <p className="text-muted-foreground text-sm">External MCP tool servers · Visibility granted per agent</p>
-      </div>
+      <header className="page-header">
+        <h1 className="page-title">MCP servers</h1>
+        <p className="page-description">Review external tool servers and their connection status.</p>
+      </header>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <button

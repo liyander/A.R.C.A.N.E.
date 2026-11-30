@@ -1125,6 +1125,70 @@ CREATE INDEX IF NOT EXISTS idx_findings_status ON findings(status, created_at DE
 -- The "by asset" view looks up findings via asset_ids @> '[<id>]'; without this GIN index it's a full table scan.
 CREATE INDEX IF NOT EXISTS idx_findings_asset_ids ON findings USING GIN(asset_ids jsonb_path_ops);
 
+-- Researcher-authored proof of concept drafts. Kept separately from agent evidence
+-- and reports so editing a draft cannot change the original finding record.
+CREATE TABLE IF NOT EXISTS finding_exploits (
+    finding_id BIGINT PRIMARY KEY REFERENCES findings(id) ON DELETE CASCADE,
+    language TEXT NOT NULL DEFAULT '',
+    script TEXT NOT NULL DEFAULT '',
+    setup TEXT NOT NULL DEFAULT '',
+    steps TEXT NOT NULL DEFAULT '',
+    expected_result TEXT NOT NULL DEFAULT '',
+    version BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS finding_poc_runs (
+    id BIGSERIAL PRIMARY KEY,
+    finding_id BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    draft_version BIGINT NOT NULL,
+    artifact_path TEXT NOT NULL DEFAULT '',
+    script_snapshot TEXT NOT NULL DEFAULT '',
+    script_sha256 TEXT NOT NULL DEFAULT '',
+    language TEXT NOT NULL,
+    exit_code INT NOT NULL,
+    timed_out BOOLEAN NOT NULL DEFAULT false,
+    stdout TEXT NOT NULL DEFAULT '',
+    stderr TEXT NOT NULL DEFAULT '',
+    verdict TEXT NOT NULL DEFAULT 'unconfirmed' CHECK (verdict IN ('unconfirmed','confirmed','rejected')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_finding_poc_runs ON finding_poc_runs(finding_id, created_at DESC);
+ALTER TABLE finding_poc_runs ADD COLUMN IF NOT EXISTS artifact_path TEXT NOT NULL DEFAULT '';
+ALTER TABLE finding_poc_runs ADD COLUMN IF NOT EXISTS script_snapshot TEXT NOT NULL DEFAULT '';
+ALTER TABLE finding_poc_runs ADD COLUMN IF NOT EXISTS script_sha256 TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS task_asvs_coverage (
+    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    requirement_id TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'untested' CHECK (status IN ('untested','testing','passed','failed','not_applicable')),
+    evidence TEXT NOT NULL DEFAULT '',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY(task_id,requirement_id,target)
+);
+
+CREATE TABLE IF NOT EXISTS task_engagement_policy (
+    task_id BIGINT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+    allowed_targets JSONB NOT NULL DEFAULT '[]',
+    excluded_targets JSONB NOT NULL DEFAULT '[]',
+    allowed_tools JSONB NOT NULL DEFAULT '[]',
+    starts_at TIMESTAMPTZ,
+    ends_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS finding_priority (
+    finding_id BIGINT PRIMARY KEY REFERENCES findings(id) ON DELETE CASCADE,
+    cve_id TEXT NOT NULL DEFAULT '',
+    exposure TEXT NOT NULL DEFAULT 'unknown' CHECK (exposure IN ('unknown','internal','internet')),
+    reproducibility TEXT NOT NULL DEFAULT 'unconfirmed' CHECK (reproducibility IN ('unconfirmed','manual','automated')),
+    kev BOOLEAN,
+    epss DOUBLE PRECISION,
+    signals_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Manual retests are separate sessions; the verdict is stored separately from the original finding's triage status.
 CREATE TABLE IF NOT EXISTS finding_retests (
     id BIGSERIAL PRIMARY KEY,
@@ -1442,3 +1506,41 @@ CREATE TABLE IF NOT EXISTS finding_correlations (
     UNIQUE (sast_id, finding_id)
 );
 CREATE INDEX IF NOT EXISTS idx_finding_correlations_finding ON finding_correlations(finding_id);
+
+-- ---------------------------------------------------------------------------
+-- Council mode: several LLM profiles (possibly from different providers) work a
+-- task together. Workers are spread across the member profiles, members can ask
+-- each other for help, every finding is cross-checked by a different member, the
+-- plan is debated before work starts, and a moderator profile makes the final
+-- call when members disagree. council_messages is the full discussion record.
+CREATE TABLE IF NOT EXISTS task_councils (
+    task_id              BIGINT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+    enabled              BOOLEAN NOT NULL DEFAULT FALSE,
+    member_profile_ids   BIGINT[] NOT NULL DEFAULT '{}',
+    moderator_profile_id BIGINT REFERENCES llm_profiles(id) ON DELETE SET NULL,
+    debate_rounds        INT NOT NULL DEFAULT 2,
+    cross_check          BOOLEAN NOT NULL DEFAULT TRUE,
+    peer_help            BOOLEAN NOT NULL DEFAULT TRUE,
+    plan_debate          BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS council_messages (
+    id           BIGSERIAL PRIMARY KEY,
+    task_id      BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    thread       TEXT NOT NULL,              -- plan | finding:<id> | peer:<uuid>
+    kind         TEXT NOT NULL,              -- proposal | critique | decision | question | answer | review | rebuttal | verdict | error
+    author       TEXT NOT NULL,              -- member label, e.g. "work#1" or "moderator"
+    profile_id   BIGINT,
+    profile_name TEXT NOT NULL DEFAULT '',
+    model        TEXT NOT NULL DEFAULT '',
+    round        INT NOT NULL DEFAULT 0,
+    content      TEXT NOT NULL,
+    metadata     JSONB NOT NULL DEFAULT '{}',
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_council_messages_task ON council_messages(task_id, id);
+CREATE INDEX IF NOT EXISTS idx_council_messages_thread ON council_messages(task_id, thread, id);
+
+-- Consensus outcome of a finding's cross-check (empty = not reviewed).
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS council_verdict TEXT NOT NULL DEFAULT '';

@@ -51,6 +51,9 @@ func compactIntents(ns []*db.Node, parentsOf, yieldsOf map[int64][]int64) []map[
 // ToolSet exposes the PG-backed dual graph (asset + exploration) to an LLM agent.
 // One ToolSet is created per planner/worker run; per-run signals live here.
 type ToolSet struct {
+	// councilMembers (council mode) are the member labels add_intent may assign
+	// an intent to; empty = no council, no assignee field.
+	councilMembers  []string
 	findingRecorder FindingRecorder
 	as              *db.AssetStore   // asset store (optional; nil = asset tools not available)
 	cs              *db.CompanyStore // company store (optional)
@@ -1019,6 +1022,7 @@ func (t *ToolSet) nodeDetail() actool.CoreTool {
 
 // intentItem is one exploration direction in a batch/single add_intent call.
 type intentItem struct {
+	Assignee  string            `json:"assignee"` // council mode: member label to do this intent
 	Summary   string            `json:"summary"`
 	AssetIDs  []json.RawMessage `json:"asset_ids"`
 	ParentIDs []json.RawMessage `json:"parent_ids"`
@@ -1068,6 +1072,9 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	if len(anchors) > 0 {
 		payload["asset_ids"] = anchors
 	}
+	if a := t.matchCouncilMember(it.Assignee); a != "" {
+		payload["assignee"] = a
+	}
 	id, err := t.ts.AddIntent(payload, priority, anchors, "planner")
 	if err != nil {
 		return 0, err
@@ -1091,7 +1098,7 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 func (t *ToolSet) addIntent() actool.CoreTool {
 	return t.writeExpTool("add_intent", "Generate [exploration directions], write them to the frontier, and connect them into the exploration chain. An intent is an open exploration direction, not a fixed type — use summary to describe freely, in one sentence, what to explore/verify/exploit.\n"+
 		"★Prefer batching: put the multiple new directions selected in one round into the intents array and submit them at once (saves round-trips versus one call each). Returns an ids array of the same length and order as intents (failed items have id=0; details in errors). For a single item, omit intents and give a top-level summary directly.",
-		obj(map[string]any{
+		t.withAssignee(map[string]any{
 			"intents":    map[string]any{"type": "array", "description": "[Prefer this] Array of exploration directions to add, processed in order. Each element has the same fields as the top-level fields below (summary/asset_ids/parent_ids/priority). The returned ids has the same length and order as this array.", "items": map[string]any{"type": "object"}},
 			"summary":    str("[single] One sentence describing this exploration direction: what to do + why. Stating the direction clearly is enough; it doesn't depend on asset ids."),
 			"asset_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "[Target asset ids] this direction will test/attack (**pass them whenever possible**; 0/1/many; these are asset ids returned by list_assets, not exploration node ids): which assets (sites/endpoints/parameters/hosts, etc.) this direction targets. Whenever the direction revolves around specific assets, be sure to pass them — this is the structured marker of \"which targets this exploration hits\", used for coverage deduplication and for connecting the intent into the asset chain. Leave empty only for purely global reconnaissance with genuinely no specific target asset."},

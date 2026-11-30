@@ -841,10 +841,10 @@ export default function FindingsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="page-header">
         <div>
           <h1 className="page-title">Findings</h1>
-          <p className="text-muted-foreground text-sm">Vulnerabilities across all tasks</p>
+          <p className="page-description">Review and organize findings across tasks.</p>
         </div>
         <Tabs value={view} onValueChange={(v) => setView(v as FindingView)}>
           <TabsList>
@@ -853,7 +853,7 @@ export default function FindingsPage() {
             <TabsTrigger value="asset">By asset</TabsTrigger>
           </TabsList>
         </Tabs>
-      </div>
+      </header>
       <div className="flex flex-1 flex-col gap-4 md:gap-6">
         <fieldset className="grid min-w-0 grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-6">
           <legend className="sr-only">Filter findings by severity or review status</legend>

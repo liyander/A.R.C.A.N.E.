@@ -702,10 +702,10 @@ export default function SkillsPage() {
 
   return (
     <div data-content-padding="false" className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex items-center gap-3 border-b px-4 py-2.5 lg:px-6">
+      <header className="page-header px-4 pt-5 lg:px-6">
         <div className="flex flex-col gap-0.5">
-          <h1 className="page-title">Skill</h1>
-          <p className="text-muted-foreground text-xs">Skill library · agentskills.io spec · visible per Agent authorization</p>
+          <h1 className="page-title">Skills</h1>
+          <p className="page-description">Browse the skill library and inspect individual entries.</p>
         </div>
         {/* Gap list: skills that agents named and called but that are not in the library — directly the basis for what to add. */}
         {missing.length > 0 && (
@@ -732,11 +732,11 @@ export default function SkillsPage() {
             </PopoverContent>
           </Popover>
         )}
-      </div>
-      <div className="flex flex-1 overflow-hidden">
+      </header>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden md:flex-row">
         {/* ── Left file tree ── */}
-        <div className="flex w-64 shrink-0 flex-col border-r">
-          <div className="flex flex-col gap-2 border-b p-2">
+        <div className="flex max-h-56 w-full shrink-0 flex-col border-b bg-card md:max-h-none md:w-64 md:border-r md:border-b-0">
+          <div className="grid grid-cols-2 gap-2 border-b p-2 md:grid-cols-1">
             <Button size="sm" variant="outline" className="w-full" onClick={() => setNewOpen(true)}>
               <PlusIcon className="size-3.5" />New Skill
             </Button>
@@ -762,7 +762,7 @@ export default function SkillsPage() {
           {/* Radix viewport wraps children in a display:table div that grows with
               content — force it to block so long names truncate instead of
               widening the rows past the sidebar. */}
-          <ScrollArea className="flex-1 [&>[data-slot=scroll-area-viewport]>div]:!block">
+          <ScrollArea className="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]>div]:!block">
             <div className="p-1">
               {skills.map((s) => {
                 const isOpen = expanded.has(s.name);
@@ -834,7 +834,7 @@ export default function SkillsPage() {
         </div>
 
         {/* ── Right panel ── */}
-        <div className="flex flex-1 flex-col overflow-auto p-4">
+        <div className="flex min-w-0 flex-1 flex-col overflow-auto p-4">
           {!selected && (
             <SkillsOverview
               skills={skills}
@@ -961,10 +961,10 @@ export default function SkillsPage() {
 
           {selected && selected.path !== null && (
             <div className="flex h-full flex-col gap-2">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">{selected.skill}</span>
                 <span>/</span>
-                <span className="font-mono">{selected.path}</span>
+                <span className="min-w-0 wrap-anywhere font-mono">{selected.path}</span>
                 <Button size="sm" className="ml-auto" onClick={saveFile} disabled={!dirty || saving}>
                   {saving ? "Saving…" : "Save"}
                 </Button>

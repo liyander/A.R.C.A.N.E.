@@ -33,6 +33,7 @@ A.R.C.A.N.E. runs teams of LLM agents against an authorised scope and keeps ever
 - **Autonomous exploration**: a planner breaks a goal into intents, workers explore them in parallel, and a shared todolist keeps the attack chain stable across rounds.
 - **Dual graph**: an exploration graph (what was tried and why) and an asset graph (domains, hosts, ports, sites, endpoints) shared across tasks.
 - **Findings with evidence**: each finding carries the recorded traffic, tool output and session that proved it, plus manual or agent-driven **retests**.
+- **PoC**: each finding has a saved proof of concept workspace for code or requests, setup, reproduction steps and expected results. Researchers can send a focused objective to the finding's original task worker.
 - **SAST / DAST correlation**: import SARIF from any static analyser and link code flaws to the runtime findings that prove them exploitable.
 - **Human in the loop**: chat with any agent, ask side questions, approve or block risky actions with intercept rules and asset blocking.
 - **Traffic recording**: a built-in proxy (`:8788`) captures every request the agents make.
@@ -130,7 +131,7 @@ Assets can be synced directly from [ScopeSentry](https://github.com/Autumn-27/Sc
 ### Option 1: one-click install script (recommended)
 
 ```bash
-git clone https://github.com/liyander/ARTEX.git
+git clone https://github.com/liyander/A.R.C.A.N.E..git
 cd ARTEX
 ./install.sh
 ```
@@ -145,7 +146,7 @@ When it is installed, open **<http://localhost:2705>** (on first visit go to `/s
 ### Option 2: Docker Compose (manual)
 
 ```bash
-git clone https://github.com/liyander/ARTEX.git
+git clone https://github.com/liyander/A.R.C.A.N.E..git
 cd ARTEX
 cp .env.example .env          # fill in POSTGRES_PASSWORD, optionally ANTHROPIC_API_KEY
 docker compose up -d          # pulls the mianhuatang11/artex image + postgres
@@ -165,7 +166,7 @@ Legacy SSE services usually establish the event stream with `GET /sse`, then rec
 
 ### Option 3: download the pre-built binary (Releases)
 
-Download the zip for your platform from this repository's [Releases](https://github.com/mhtsec/ARTEX/releases); after extracting you get `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`:
+Download the zip for your platform from this repository's [Releases](https://github.com/liyander/A.R.C.A.N.E./releases); after extracting you get `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`:
 
 ```bash
 cp config.example.json config.json   # fill in the database connection
@@ -253,7 +254,7 @@ docker image prune -f          # clean up old images (optional)
 
 ### Option 4: pre-built binary (Releases)
 
-Download the new version zip from [Releases](https://github.com/mhtsec/ARTEX/releases), stop the old process, overwrite `artex` and `skills/` (keeping your `config.json` and `data/`), and restart:
+Download the new version zip from [Releases](https://github.com/liyander/A.R.C.A.N.E./releases), stop the old process, overwrite `artex` and `skills/` (keeping your `config.json` and `data/`), and restart:
 
 ```bash
 cp -r <extracted-dir>/skills ./ && cp <extracted-dir>/artex ./

@@ -154,10 +154,10 @@ export default function LogsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <header className="page-header">
         <div className="space-y-1">
           <h1 className="page-title">System logs</h1>
-          <p className="text-sm text-muted-foreground">Backend activity and service errors</p>
+          <p className="page-description">Review backend activity and service errors.</p>
         </div>
         <span role="status" className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">
           {paused
@@ -168,7 +168,7 @@ export default function LogsPage() {
                 ? "Connecting…"
                 : "Reconnecting…"}
         </span>
-      </div>
+      </header>
       <div className="flex flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Input

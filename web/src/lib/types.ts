@@ -488,6 +488,33 @@ export interface FindingAsset {
   label: string;
 }
 
+export interface FindingPoCRun {
+  id: number;
+  finding_id: number;
+  draft_version: number;
+  artifact_path: string;
+  script_snapshot: string;
+  script_sha256: string;
+  language: string;
+  exit_code: number;
+  timed_out: boolean;
+  stdout: string;
+  stderr: string;
+  verdict: "unconfirmed" | "confirmed" | "rejected";
+  created_at: string;
+}
+
+export interface FindingExploit {
+  finding_id: number;
+  language: string;
+  script: string;
+  setup: string;
+  steps: string;
+  expected_result: string;
+  version: number;
+  updated_at: string;
+}
+
 export interface Finding {
   traffic_count?: number;
   evidence_version?: number;
@@ -1666,4 +1693,41 @@ export interface SastRouteScan {
   routes_found: number;
   findings_updated: number;
   truncated: boolean;
+}
+
+// ---- Council mode (several LLM profiles work one task together) ----
+
+export interface TaskCouncilConfig {
+  enabled: boolean;
+  member_profile_ids: number[];
+  moderator_profile_id?: number | null;
+  debate_rounds: number;
+  cross_check: boolean;
+  peer_help: boolean;
+  plan_debate: boolean;
+}
+
+export interface TaskCouncilState {
+  council: TaskCouncilConfig & { task_id: number; updated_at?: string };
+  members: { profile_id: number; name: string; model: string; format: string; missing?: boolean }[];
+  active: boolean;
+  max_members?: number;
+  max_rounds?: number;
+}
+
+export interface CouncilMessage {
+  id: number;
+  task_id: number;
+  /** plan | finding:<id> | peer:<id> */
+  thread: string;
+  /** proposal | critique | decision | question | answer | review | rebuttal | verdict | error */
+  kind: string;
+  author: string;
+  profile_id?: number;
+  profile_name: string;
+  model: string;
+  round: number;
+  content: string;
+  metadata?: { finding_id?: number; verdict?: string } | null;
+  created_at: string;
 }

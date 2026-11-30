@@ -20,13 +20,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { statusMeta } from "@/lib/status";
 import type { Finding, FindingStatus, Severity } from "@/lib/types";
 
+import { ExploitTab } from "./exploit-tab";
 import { FindingLineageView } from "./lineage";
+import { PriorityPanel } from "./priority-panel";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
 const FINDING_STATUSES: FindingStatus[] = [
@@ -132,16 +133,15 @@ function FindingDetailInner() {
   return (
     <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-0">
       {/* Sticky header */}
-      <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
+      <header className="workspace-header sticky top-0 z-10 flex flex-col gap-3 px-4 py-3 lg:px-6 [html[data-navbar-style=sticky]_&]:top-(--dashboard-header-height)">
         <div className="flex flex-wrap items-center gap-2">
-          <SidebarTrigger className="-ml-1" />
           <Button asChild variant="ghost" size="icon" className="size-7">
-            <Link href="/function/findings">
+            <Link href="/function/findings" aria-label="Back to findings">
               <ArrowLeftIcon />
             </Link>
           </Button>
           <ShieldAlertIcon className="size-4 text-muted-foreground" />
-          <h1 className="min-w-0 max-w-xl truncate text-lg font-semibold tracking-tight" title={title}>
+          <h1 className="record-title min-w-0 max-w-xl truncate" title={title}>
             {title}
           </h1>
           <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">#{finding.id}</code>
@@ -154,6 +154,8 @@ function FindingDetailInner() {
         </div>
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="exploit">PoC</TabsTrigger>
+          <TabsTrigger value="priority">Priority</TabsTrigger>
           <TabsTrigger value="lineage">Chain graph</TabsTrigger>
         </TabsList>
       </header>
@@ -327,6 +329,13 @@ function FindingDetailInner() {
               </CardContent>
             </Card>
           </div>
+        </TabsContent>
+
+        <TabsContent value="exploit" className="mt-0">
+          <ExploitTab findingId={id} contextTaskId={contextTaskId || undefined} taskId={finding.task_id} readOnly={finding.inherited} />
+        </TabsContent>
+        <TabsContent value="priority" className="mt-0">
+          <PriorityPanel findingId={id} contextTaskId={contextTaskId || undefined} readOnly={finding.inherited} />
         </TabsContent>
 
         {/* Chain graph: the attack chain traced back from the task's initial node to this vulnerability's node */}

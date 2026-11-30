@@ -7,9 +7,13 @@ import {
   Bug,
   ClipboardList,
   FileCode2,
+  FileSearch2,
+  FlaskConical,
   FolderOpen,
   FolderSync,
   LayoutDashboard,
+  ListChecks,
+  Map,
   type LucideIcon,
   MessageSquare,
   Network,
@@ -17,6 +21,7 @@ import {
   Radio,
   ScrollText,
   Settings2,
+  ShieldCheck,
   ShieldAlert,
   Sparkles,
   Target,
@@ -59,6 +64,7 @@ export type NavMainItem = NavMainLinkItem | NavMainParentItem;
 export interface NavGroup {
   id: number;
   label?: string;
+  collapsible?: boolean;
   items: NavMainItem[];
 }
 
@@ -71,7 +77,15 @@ export const sidebarItems: NavGroup[] = [
       { id: "tasks", title: "Tasks", url: "/function/tasks", icon: Target },
       { id: "findings", title: "Findings", url: "/function/findings", icon: Bug },
       { id: "assets", title: "Assets", url: "/function/assets", icon: Network },
-      { id: "sast", title: "Code security", url: "/function/sast", icon: FileCode2 },
+      { id: "maps", title: "Maps", icon: Map, subItems: [
+        { id: "inframap", title: "Inframap", url: "/function/inframap", icon: Network },
+        { id: "appmap", title: "Appmap", url: "/function/appmap", icon: FileCode2 },
+        { id: "source-map", title: "Source map", url: "/function/source-map", icon: Map },
+      ] },
+      { id: "sast", title: "Code security", url: "/function/sast", icon: FileSearch2 },
+      { id: "exploit-development", title: "Exploit development", url: "/function/exploit-development", icon: FlaskConical },
+      { id: "coverage-matrix", title: "Coverage matrix", url: "/function/coverage-matrix", icon: ListChecks },
+      { id: "engagement-rules", title: "Engagement rules", url: "/function/engagement-rules", icon: ShieldCheck },
       { id: "workspace", title: "Workspace files", url: "/function/workspace", icon: FolderOpen },
       { id: "chat", title: "Chat", url: "/chat", icon: MessageSquare },
     ],
@@ -89,18 +103,23 @@ export const sidebarItems: NavGroup[] = [
   },
   {
     id: 3,
-    label: "Settings",
+    label: "Platform",
+    collapsible: true,
     items: [
       { id: "settings", title: "System settings", url: "/system/settings", icon: Settings2 },
       { id: "llm", title: "Model profiles", url: "/system/llm", icon: Brain },
       { id: "agents", title: "Agents", url: "/system/agents", icon: Bot },
-      { id: "mcp", title: "MCP servers", url: "/system/mcp", icon: Plug },
-      { id: "skills", title: "Skills", url: "/system/skills", icon: Sparkles },
-      { id: "tools", title: "Tools", url: "/system/tools", icon: Wrench },
+      { id: "extensions", title: "Extensions", icon: Plug, subItems: [
+        { id: "mcp", title: "MCP servers", url: "/system/mcp", icon: Plug },
+        { id: "skills", title: "Skills", url: "/system/skills", icon: Sparkles },
+        { id: "tools", title: "Tools", url: "/system/tools", icon: Wrench },
+        { id: "sync", title: "Asset sync", url: "/function/sync", icon: FolderSync },
+      ] },
       { id: "notify", title: "Notifications", url: "/system/notify", icon: BellRing },
-      { id: "intercept", title: "Command intercept", url: "/system/intercept", icon: ShieldAlert },
-      { id: "asset-intercept", title: "Asset blocking", url: "/system/intercept/assets", icon: Ban },
-      { id: "sync", title: "Asset sync", url: "/function/sync", icon: FolderSync },
+      { id: "safety", title: "Safety controls", icon: ShieldAlert, subItems: [
+        { id: "intercept", title: "Command intercept", url: "/system/intercept", icon: ShieldAlert },
+        { id: "asset-intercept", title: "Asset blocking", url: "/system/intercept/assets", icon: Ban },
+      ] },
     ],
   },
 ];

@@ -779,7 +779,12 @@ export default function TasksPage() {
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
-      <h1 className="page-title">Tasks</h1>
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Tasks</h1>
+          <p className="page-description">Browse current and archived tasks.</p>
+        </div>
+      </header>
       <TabsList>
         <TabsTrigger value="current">Current tasks</TabsTrigger>
         <TabsTrigger value="archived">Archived</TabsTrigger>
