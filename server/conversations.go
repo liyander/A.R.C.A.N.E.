@@ -242,6 +242,7 @@ type conversationDeleteItem struct {
 func (s *Server) cancelConversation(id int64) {
 	busyKey := s.convBusyKey(id)
 	s.chatMu.Lock()
+	delete(s.convQueue, id)
 	cancel := s.chatCancel[busyKey]
 	s.chatMu.Unlock()
 	if cancel != nil {
@@ -330,7 +331,7 @@ func (s *Server) pgConversationMessages(w http.ResponseWriter, r *http.Request) 
 			writeErr(w, 500, err.Error())
 			return
 		}
-		writeJSON(w, 200, map[string]any{"items": activityDTOs(items), "cursor": cursor, "running": running, "hasMore": false})
+		writeJSON(w, 200, map[string]any{"items": activityDTOs(items), "cursor": cursor, "running": running, "hasMore": false, "queue": s.queueSnapshot(c.ID)})
 		return
 	}
 
@@ -347,7 +348,7 @@ func (s *Server) pgConversationMessages(w http.ResponseWriter, r *http.Request) 
 	if n := len(items); n > 0 {
 		cursor = items[n-1].ID
 	}
-	writeJSON(w, 200, map[string]any{"items": activityDTOs(items), "cursor": cursor, "running": running, "hasMore": hasMore})
+	writeJSON(w, 200, map[string]any{"items": activityDTOs(items), "cursor": cursor, "running": running, "hasMore": hasMore, "queue": s.queueSnapshot(c.ID)})
 }
 
 // pgConversationMsgDetail lazily returns one step's full detail blob.
@@ -380,6 +381,9 @@ func (s *Server) pgStopConversation(w http.ResponseWriter, r *http.Request) {
 	busyKey := s.convBusyKey(c.ID)
 	s.chatMu.Lock()
 	cancel := s.chatCancel[busyKey]
+	if r.URL.Query().Get("clear_queue") == "1" {
+		delete(s.convQueue, c.ID)
+	}
 	s.chatMu.Unlock()
 	if cancel == nil {
 		writeJSON(w, 200, map[string]any{"status": "idle"}) // nothing running
@@ -391,7 +395,10 @@ func (s *Server) pgStopConversation(w http.ResponseWriter, r *http.Request) {
 
 // pgSendConversationMessage persists the human turn, then runs the agent in the
 // background (steps stream to conversation_activities, polled by the client). One
-// in-flight turn per conversation.
+// in-flight turn per conversation: with "queue": true a message sent while a turn
+// runs waits in the conversation queue and starts when the turn ends; without it
+// the send is refused with 409. "context" is extra text for the agent only (for
+// example what the page shows), never written to the transcript.
 func (s *Server) pgSendConversationMessage(w http.ResponseWriter, r *http.Request) {
 	pg, c, ok := s.convByID(w, r)
 	if !ok {
@@ -400,6 +407,8 @@ func (s *Server) pgSendConversationMessage(w http.ResponseWriter, r *http.Reques
 	var req struct {
 		Message     string           `json:"message"`
 		Attachments []chatAttachment `json:"attachments,omitempty"` // files uploaded via method 1 (paths relative to the conversation workdir)
+		Queue       bool             `json:"queue,omitempty"`
+		Context     string           `json:"context,omitempty"`
 	}
 	if err := decode(r, &req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -422,24 +431,49 @@ func (s *Server) pgSendConversationMessage(w http.ResponseWriter, r *http.Reques
 		writeErr(w, 503, s.chatUnavailableReason())
 		return
 	}
+	s.onConversationSend(c, msg)
 
+	// Append the uploaded files' ABSOLUTE paths so the ChatAgent opens them with its
+	// Read/Bash tools. baseDir = the agent's per-session CWD (<workDir>/sessions/
+	// conv-<id>/), matching chatUpload's landing dir and agent/chat.go's sessionWorkDir
+	// — busyKey == convBusyKey(c.ID) == "conv-<id>" == that session id.
 	busyKey := s.convBusyKey(c.ID)
+	baseDir := filepath.Join(s.m.dir, "sessions", busyKey)
+	agentMsg := withPageContext(composeAgentMessage(agentMessage, req.Attachments, baseDir), req.Context)
+
 	s.chatMu.Lock()
 	if s.chatBusy[busyKey] {
+		if !req.Queue {
+			s.chatMu.Unlock()
+			writeErr(w, 409, "This conversation is still processing the previous message, please wait")
+			return
+		}
+		item, pos, err := s.enqueueLocked(c.ID, msg, agentMsg, req.Attachments)
 		s.chatMu.Unlock()
-		writeErr(w, 409, "This conversation is still processing the previous message, please wait")
+		if err != nil {
+			writeErr(w, 429, err.Error())
+			return
+		}
+		writeJSON(w, 202, map[string]any{"status": "queued", "queue_id": item.ID, "position": pos})
 		return
 	}
 	s.chatBusy[busyKey] = true
 	s.chatMu.Unlock()
 
+	s.launchConversationTurn(pg, c, msg, agentMsg, req.Attachments)
+	writeJSON(w, 202, map[string]any{"status": "accepted"})
+}
+
+// launchConversationTurn writes the human turn to the transcript and starts the
+// agent. The caller has already marked the conversation busy.
+func (s *Server) launchConversationTurn(pg *db.DB, c *db.Conversation, msg, agentMsg string, atts []chatAttachment) {
 	// persist + float the human turn; auto-title the thread from the first message.
 	// Worker is the agent key (not "user") so the transcript stays a single lane
 	// (no worker chips) — the kind='user' already right-aligns it as a human bubble.
 	// With attachments, Detail carries {text, attachments} JSON so the transcript
 	// renders attachment cards; without, Detail is the full text (Summary is truncated,
 	// so the transcript lazy-loads Detail to show the message untruncated).
-	ua := userActivityWithAttachments(c.AgentKey, msg, req.Attachments)
+	ua := userActivityWithAttachments(c.AgentKey, msg, atts)
 	ua.Summary = firstLine(msg, 200)
 	if ua.Detail == "" {
 		ua.Detail = msg
@@ -453,16 +487,10 @@ func (s *Server) pgSendConversationMessage(w http.ResponseWriter, r *http.Reques
 			title = "Attachment message"
 		}
 		_ = pg.RenameConversation(c.ID, title)
+		c.Title = title
 	}
 	_ = pg.TouchConversation(c.ID)
-
-	// Append the uploaded files' ABSOLUTE paths so the ChatAgent opens them with its
-	// Read/Bash tools. baseDir = the agent's per-session CWD (<workDir>/sessions/
-	// conv-<id>/), matching chatUpload's landing dir and agent/chat.go's sessionWorkDir
-	// — busyKey == convBusyKey(c.ID) == "conv-<id>" == that session id.
-	baseDir := filepath.Join(s.m.dir, "sessions", busyKey)
-	s.runConversation(c, composeAgentMessage(agentMessage, req.Attachments, baseDir), busyKey, msg)
-	writeJSON(w, 202, map[string]any{"status": "accepted"})
+	s.runConversation(c, agentMsg, s.convBusyKey(c.ID), msg)
 }
 
 // runConversation runs ONE agent turn on a conversation in a background goroutine
@@ -506,7 +534,19 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 		s.chatMu.Lock()
 		delete(s.chatBusy, busyKey)
 		delete(s.chatCancel, busyKey)
+		// Start the next queued message, if any, before anyone else can claim the
+		// conversation: it is marked busy under the same lock.
+		var next *queuedMessage
+		if busyKey == s.convBusyKey(c.ID) && s.ctx.Err() == nil {
+			next = s.dequeueLocked(c.ID)
+			if next != nil {
+				s.chatBusy[busyKey] = true
+			}
+		}
 		s.chatMu.Unlock()
+		if next != nil {
+			s.startQueued(c.ID, next)
+		}
 	}()
 	// Only the first turn executes a historical retest. Follow-up conversation
 	// turns may explain the sealed result; the result tool refuses to overwrite it.

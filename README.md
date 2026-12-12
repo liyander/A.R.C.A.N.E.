@@ -36,13 +36,14 @@ A.R.C.A.N.E. runs teams of LLM agents against an authorised scope and keeps ever
 - **Findings with evidence**: each finding carries the recorded traffic, tool output and session that proved it, plus manual or agent-driven **retests**.
 - **PoC**: each finding has a saved proof of concept workspace for code or requests, setup, reproduction steps and expected results. Researchers can send a focused objective to the finding's original task worker.
 - **SAST / DAST correlation**: import SARIF from any static analyser and link code flaws to the runtime findings that prove them exploitable.
-- **Human in the loop**: chat with any agent, ask side questions, approve or block risky actions with intercept rules and asset blocking.
+- **Human in the loop**: chat with any agent (messages sent while it works can wait in a queue), ask side questions, approve or block risky actions with intercept rules and asset blocking.
 - **Traffic recording**: a built-in proxy (`:8788`) captures every request the agents make.
 - **Red team programs**: reusable test procedures can be arranged into scoped campaigns. Each launch creates a task, and later runs can compare recorded test outcomes against a baseline.
 - **Attack path planner**: explores candidate routes across mapped assets and shows findings linked to each step. Structural links are marked as inferred until validated.
 - **Authenticated and access-control testing**: test accounts per task, and a `compare_access` tool that replays a request as different accounts to find IDOR and broken access control.
 - **Blind-bug detection**: a built-in out-of-band callback server (`:8790`) catches blind SSRF, blind XSS, XXE and command injection.
 - **Attack-surface discovery**: JavaScript analysis for hidden endpoints, secrets and source maps, plus scheduled surface watches that alert on new endpoints.
+- **Reverse engineering**: static analysis of binaries, APKs and JARs (hardening, strings, functions, disassembly, Android manifests), in the console and as agent tools, with an optional AI assistant that sees what you are looking at, uses your tasks, tools and skills, and queues your messages while it works.
 - **Operator control**: hints to running tasks, per-task token budgets, a stop-all switch, a repeater with response diff, and playbooks of techniques that proved real bugs.
 - **Submission-ready reports**: HackerOne / Bugcrowd layouts with a CVSS 3.1 calculator, and program scope import.
 - **Operations**: per-model token accounting, multiple LLM providers with failover, MCP servers, skills, notifications, one-click updates.
@@ -57,6 +58,7 @@ A.R.C.A.N.E. runs teams of LLM agents against an authorised scope and keeps ever
 - **Redesigned console.** A two-row top navigation replaces the sidebar, with multiple themes, a choice of typeface and text size, a stop-all switch and a status bar. See [Operator console](docs/operator-console.md).
 - **Stronger agents.** Test accounts, two-account access testing, token budgets and playbooks. See [Agent toolkit](docs/agent-toolkit.md).
 - **Hunting tools.** Out-of-band callbacks, JavaScript analysis, surface watch, a repeater, hints to running tasks, program scope import, submission export with CVSS, and Discord / Slack alerts. See [Hunting tools](docs/hunting-tools.md).
+- **Reverse engineering.** Static analysis of binaries, APKs and JARs, with disassembly, `re_*` agent tools and an AI assistant panel (commands, skills, task links, message queue). See [Reverse engineering](docs/reverse-engineering.md).
 - **SAST / DAST correlation engine** with a **Code Security** page, route extraction from source, one-click verification tasks and SARIF export.
 - **One-file Windows launcher**: `run-arcane-windows.bat` builds, provisions PostgreSQL and starts everything.
 - **English throughout**: the interface, prompts, docs and comments are in English.
@@ -92,6 +94,10 @@ See [CHANGELOG.md](CHANGELOG.md) for details.
 | Intercept approvals | Backend logs |
 | :---: | :---: |
 | ![Intercept](screenshots/intercept.png) | ![Logs](screenshots/logs.png) |
+
+| Reverse engineering (disassembly) | AI-assisted reverse engineering |
+| :---: | :---: |
+| ![Reverse engineering](screenshots/reverse-engineering.png) | ![AI assistant](screenshots/reverse-ai.png) |
 
 | Callbacks (out-of-band) | Repeater |
 | :---: | :---: |
@@ -240,7 +246,7 @@ When building locally from source you can write the version with `--build-arg AR
 
 ### Option 1: one-click update on the page (recommended)
 
-On the **System settings** page (sidebar "System settings" → `/system/settings`), the **Version and updates** card lets you check for and install new versions directly, without logging in to the server.
+On the **System settings** page (**Platform → System settings**, `/system/settings`), the **Version and updates** card lets you check for and install new versions directly, without logging in to the server.
 
 After clicking "Update": download the release package for the current platform → compare it with the Release's `SHA256SUMS` → smoke-test the new binary with `-h` → stage it as `artex.new` → the program exits, and `start.sh` / `start.bat` starts it again and completes the swap. The page waits until the new version is online and then refreshes automatically.
 

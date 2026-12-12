@@ -68,6 +68,8 @@ func (s *Server) seedHuntTools() {
 // startHunt launches the background parts: callback server, surface watcher, approval alerts.
 func (s *Server) startHunt(ctx context.Context) {
 	s.seedHuntTools()
+	s.seedReverseTools()
+	s.seedReverserDefaults() // after every tool is seeded: bind them to the Reverse Engineer once
 	go s.runOOBServer(ctx)
 	go s.runSurfaceWatcher(ctx)
 	go s.runApprovalAlerts(ctx)

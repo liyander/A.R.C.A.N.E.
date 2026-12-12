@@ -75,6 +75,11 @@ type Server struct {
 	// cleared alongside chatBusy under chatMu. Aborting a run does NOT touch the P3
 	// trigger queue — the drain goroutine simply proceeds to the next queued fire.
 	chatCancel map[string]context.CancelCauseFunc
+	// convQueue holds messages sent to a conversation while a turn was running
+	// (opt-in per send). Guarded by chatMu; drained in order as each turn ends.
+	// In memory only: a restart drops what is still waiting.
+	convQueue map[int64][]*queuedMessage
+	convQSeq  int64
 
 	// triggerQ buffers P3 trigger fires PER AGENT. A per-agent "pump" launches runs up
 	// to a concurrency limit derived from the agent's policy: serial → limit 1 (+ optional
@@ -148,7 +153,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		log.Fatalf("[auth] JWT key: %v", err)
 	}
 	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, jwtKey: key, chatBusy: map[string]bool{},
-		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
+		chatCancel: map[string]context.CancelCauseFunc{}, convQueue: map[int64][]*queuedMessage{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{},
 		profChatAgents: map[int64]*agent.ChatAgent{},
 		provByProfile:  map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg),
@@ -774,6 +779,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/{id}/cvss", s.findingCVSSAPI)
 	mux.HandleFunc("PUT /api/exploration/findings/{id}/cvss", s.findingCVSSAPI)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/submission", s.findingSubmissionAPI)
+	mux.HandleFunc("GET /api/reverse/files", s.reverseFilesAPI)
+	mux.HandleFunc("POST /api/reverse/upload", s.reverseUploadAPI)
+	mux.HandleFunc("DELETE /api/reverse/file", s.reverseDeleteAPI)
+	mux.HandleFunc("GET /api/reverse/analyze", s.reverseAnalyzeAPI)
+	mux.HandleFunc("GET /api/reverse/strings", s.reverseStringsAPI)
+	mux.HandleFunc("GET /api/reverse/functions", s.reverseFunctionsAPI)
+	mux.HandleFunc("GET /api/reverse/disasm", s.reverseDisasmAPI)
+	mux.HandleFunc("GET /api/reverse/hex", s.reverseHexAPI)
+	mux.HandleFunc("POST /api/reverse/extract", s.reverseExtractAPI)
 	mux.HandleFunc("PUT /api/tasks/{id}/engagement-policy", s.engagementPolicy)
 	mux.HandleFunc("POST /api/tasks/{id}/scope", s.taskScopeAdd)
 	mux.HandleFunc("DELETE /api/tasks/{id}/scope/{sid}", s.taskScopeDelete)
@@ -902,6 +916,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/conversations/{id}/messages", s.pgConversationMessages)
 	mux.HandleFunc("POST /api/conversations/{id}/messages", s.pgSendConversationMessage)
 	mux.HandleFunc("POST /api/conversations/{id}/stop", s.pgStopConversation)
+	mux.HandleFunc("DELETE /api/conversations/{id}/queue", s.pgClearQueue)
+	mux.HandleFunc("DELETE /api/conversations/{id}/queue/{qid}", s.pgDeleteQueuedMessage)
 	mux.HandleFunc("GET /api/conversations/{id}/messages/{seq}", s.pgConversationMsgDetail)
 
 	mux.HandleFunc("GET /api/agents", s.pgListAgents)

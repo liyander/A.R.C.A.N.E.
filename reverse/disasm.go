@@ -67,8 +67,8 @@ func (im *image) funcAt(a uint64) (Function, bool) {
 	if f.Size > 0 && a >= f.Addr+f.Size {
 		return Function{}, false
 	}
-	if f.Size == 0 && a-f.Addr > 1<<16 {
-		return Function{}, false
+	if f.Size == 0 && a != f.Addr {
+		return Function{}, false // unknown extent: only an exact start is a safe label
 	}
 	return f, true
 }
@@ -78,6 +78,11 @@ func (im *image) symName(a uint64) (string, uint64) {
 		return n, a
 	}
 	if f, ok := im.funcAt(a); ok {
+		if a != f.Addr {
+			// A branch into the middle of a function: keep the offset so the
+			// target stays an exact, clickable location.
+			return fmt.Sprintf("%s+0x%x", f.Name, a-f.Addr), f.Addr
+		}
 		return f.Name, f.Addr
 	}
 	return "", 0
@@ -93,6 +98,40 @@ func goFuncsFrom(pcln []byte, textAddr uint64) []Function {
 		out = append(out, Function{Name: fn.Name, Addr: fn.Entry, Size: fn.End - fn.Entry})
 	}
 	return out
+}
+
+// findPclntab locates the Go function table by its header magic. It survives
+// stripping, so function names can be recovered from any stripped Go binary.
+func findPclntab(data []byte) []byte {
+	magics := [][]byte{{0xf1, 0xff, 0xff, 0xff}, {0xf0, 0xff, 0xff, 0xff}, {0xfa, 0xff, 0xff, 0xff}, {0xfb, 0xff, 0xff, 0xff}}
+	for _, m := range magics {
+		for from := 0; from < len(data); {
+			i := bytes.Index(data[from:], m)
+			if i < 0 {
+				break
+			}
+			i += from
+			if i+8 <= len(data) && data[i+4] == 0 && data[i+5] == 0 && (data[i+6] == 1 || data[i+6] == 2 || data[i+6] == 4) && (data[i+7] == 4 || data[i+7] == 8) {
+				return data[i:]
+			}
+			from = i + 1
+		}
+	}
+	return nil
+}
+
+// goFuncsScan recovers Go functions from a located pclntab; textAddr is used by
+// pre-1.18 tables (newer ones carry their own text start).
+func goFuncsScan(data []byte, textAddr uint64) []Function {
+	tab := findPclntab(data)
+	if tab == nil {
+		return nil
+	}
+	fns := goFuncsFrom(tab, textAddr)
+	if len(fns) < 10 {
+		return nil
+	}
+	return fns
 }
 
 func loadImage(data []byte) (*image, error) {
@@ -134,6 +173,15 @@ func loadImage(data []byte) (*image, error) {
 			im.segs = append(im.segs, segment{p.imageBase + uint64(s.VirtualAddress), uint64(s.Offset), uint64(s.Size)})
 		}
 		im.funcs = peFunctions(p, data)
+		if len(im.funcs) <= 1+len(p.peExports(data)) {
+			var textAddr uint64
+			for _, s := range p.f.Sections {
+				if s.Name == ".text" {
+					textAddr = p.imageBase + uint64(s.VirtualAddress)
+				}
+			}
+			im.funcs = append(im.funcs, goFuncsScan(data, textAddr)...)
+		}
 		_, iat := p.peImports(data)
 		for a, n := range iat {
 			im.names[a] = n
@@ -221,6 +269,21 @@ func (im *image) resolveTarget(target string) (uint64, string, uint64, error) {
 	for _, f := range im.funcs {
 		if f.Name == t {
 			return f.Addr, f.Name, f.Size, nil
+		}
+	}
+	// "name+0xoff", as symName writes branch targets inside a function.
+	if i := strings.LastIndex(t, "+0x"); i > 0 {
+		off, err := strconv.ParseUint(t[i+3:], 16, 64)
+		if err == nil {
+			for _, f := range im.funcs {
+				if f.Name == t[:i] && (f.Size == 0 || off < f.Size) {
+					rest := uint64(0)
+					if f.Size > 0 {
+						rest = f.Size - off
+					}
+					return f.Addr + off, t, rest, nil
+				}
+			}
 		}
 	}
 	lt := strings.ToLower(t)

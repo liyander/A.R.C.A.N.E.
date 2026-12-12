@@ -1045,23 +1045,44 @@ export const api = {
     post<{ items: { id: number; ok: boolean; error?: string }[] }>("/conversations/delete/batch", { ids }),
   // Incremental tail: steps after `since` (id ASC) — live poll + post-send fetch.
   conversationMessages: (id: number, since = 0) =>
-    get<{ items: Activity[]; cursor: number; running: boolean }>(`/conversations/${id}/messages?since=${since}`).then(
-      (r) => ({ items: arr(r.items), cursor: r.cursor ?? 0, running: !!r.running }),
-    ),
+    get<{ items: Activity[]; cursor: number; running: boolean; queue?: QueuedMessage[] }>(
+      `/conversations/${id}/messages?since=${since}`,
+    ).then((r) => ({ items: arr(r.items), cursor: r.cursor ?? 0, running: !!r.running, queue: arr(r.queue) })),
   // Reverse pagination: the latest `limit` steps (before=0) or the page of older
   // steps ending before id `before`. hasMore = still-older steps exist.
   conversationHistory: (id: number, before = 0, limit = 200) => {
     const q = new URLSearchParams({ limit: String(limit) });
     if (before > 0) q.set("before", String(before));
-    return get<{ items: Activity[]; cursor: number; running: boolean; hasMore: boolean }>(
+    return get<{ items: Activity[]; cursor: number; running: boolean; hasMore: boolean; queue?: QueuedMessage[] }>(
       `/conversations/${id}/messages?${q.toString()}`,
-    ).then((r) => ({ items: arr(r.items), cursor: r.cursor ?? 0, running: !!r.running, hasMore: !!r.hasMore }));
+    ).then((r) => ({
+      items: arr(r.items),
+      cursor: r.cursor ?? 0,
+      running: !!r.running,
+      hasMore: !!r.hasMore,
+      queue: arr(r.queue),
+    }));
   },
   conversationMsgDetail: (id: number, seq: number) =>
     get<{ detail: string }>(`/conversations/${id}/messages/${seq}`).then((r) => r.detail ?? ""),
-  sendConversationMessage: (id: number, message: string, attachments?: ChatAttachment[]) =>
-    post<{ status: string }>(`/conversations/${id}/messages`, { message, attachments }),
-  stopConversation: (id: number) => post<{ status: string }>(`/conversations/${id}/stop`, {}),
+  // opts.queue: while a turn runs the message waits in the conversation queue
+  // instead of being refused. opts.context: agent-only text (what the page shows).
+  sendConversationMessage: (
+    id: number,
+    message: string,
+    attachments?: ChatAttachment[],
+    opts?: { queue?: boolean; context?: string },
+  ) =>
+    post<{ status: string; queue_id?: number; position?: number }>(`/conversations/${id}/messages`, {
+      message,
+      attachments,
+      ...opts,
+    }),
+  stopConversation: (id: number, clearQueue = false) =>
+    post<{ status: string }>(`/conversations/${id}/stop${clearQueue ? "?clear_queue=1" : ""}`, {}),
+  deleteQueuedMessage: (id: number, qid: number) =>
+    del<{ queue: QueuedMessage[] }>(`/conversations/${id}/queue/${qid}`).then((r) => arr(r.queue)),
+  clearConversationQueue: (id: number) => del<{ cleared: number }>(`/conversations/${id}/queue`),
   saveAgentPrompt: (key: string, template: string, note = "") =>
     put<{ version: number }>(`/agents/${key}/prompt`, { template, note }),
   resetAgentPrompt: (key: string) => post<{ version: number }>(`/agents/${key}/prompt/reset`, {}),
@@ -1394,6 +1415,40 @@ export const api = {
   findingCVSS: (id: string) => get<FindingCVSS>(`/exploration/findings/${encodeURIComponent(id)}/cvss`),
   setFindingCVSS: (id: string, vector: string) =>
     put<FindingCVSS>(`/exploration/findings/${encodeURIComponent(id)}/cvss`, { vector }),
+  // Reverse engineering
+  reverseFiles: () =>
+    get<{ files: ReverseFile[]; dir: string }>("/reverse/files").then((r) => ({ ...r, files: arr(r.files) })),
+  reverseUpload: async (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const token = getToken();
+    const r = await fetch("/api/reverse/upload", {
+      method: "POST",
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: fd,
+    });
+    if (!r.ok) throw new Error(`Upload failed: ${(await r.text()).slice(0, 200) || r.status}`);
+    return r.json() as Promise<{ path: string }>;
+  },
+  reverseDelete: (path: string) => del<{ ok: boolean }>(`/reverse/file?path=${encodeURIComponent(path)}`),
+  reverseAnalyze: (path: string) => get<ReverseReport>(`/reverse/analyze?path=${encodeURIComponent(path)}`),
+  reverseStrings: (path: string, q: string, category: string, offset: number, limit = 500) =>
+    get<{ strings: ReverseString[]; total: number }>(
+      `/reverse/strings?path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}&offset=${offset}&limit=${limit}`,
+    ).then((r) => ({ ...r, strings: arr(r.strings) })),
+  reverseFunctions: (path: string, q: string) =>
+    get<{ functions: ReverseFunction[]; total: number }>(
+      `/reverse/functions?path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}`,
+    ).then((r) => ({ ...r, functions: arr(r.functions) })),
+  reverseDisasm: (path: string, target: string, count = 0) =>
+    get<ReverseDisassembly>(
+      `/reverse/disasm?path=${encodeURIComponent(path)}&target=${encodeURIComponent(target)}&count=${count}`,
+    ),
+  reverseHex: (path: string, offset: number, length = 2048) =>
+    get<{ offset: number; length: number; size: number; dump: string }>(
+      `/reverse/hex?path=${encodeURIComponent(path)}&offset=${offset}&length=${length}`,
+    ),
+  reverseExtract: (path: string, member: string) => post<{ path: string }>("/reverse/extract", { path, member }),
   findingSubmission: (id: string, platform: string) =>
     get<FindingSubmission>(
       `/exploration/findings/${encodeURIComponent(id)}/submission?platform=${encodeURIComponent(platform)}`,
@@ -1571,4 +1626,127 @@ export interface FindingSubmission {
   cvss_score: number;
   body: string;
   asset: string;
+}
+
+export interface ReverseFile {
+  path: string;
+  name: string;
+  size: number;
+  modified: string;
+  format: string;
+}
+
+export interface ReverseSection {
+  name: string;
+  addr: number;
+  offset: number;
+  size: number;
+  entropy: number;
+  flags: string;
+}
+
+export interface ReverseComponent {
+  type: string;
+  name: string;
+  exported: boolean;
+  why?: string;
+  permission?: string;
+  actions?: string[];
+  schemes?: string[];
+}
+
+export interface ReverseAPK {
+  package: string;
+  version_name: string;
+  version_code: string;
+  min_sdk: string;
+  target_sdk: string;
+  permissions: string[];
+  flags: Record<string, string>;
+  components: ReverseComponent[];
+  native_libs: string[];
+  frameworks: string[];
+  dex_files: number;
+  classes: number;
+  signed: boolean;
+  manifest_xml: string;
+  findings: string[];
+}
+
+export interface ReverseArchive {
+  entries: number;
+  main_class?: string;
+  classes: number;
+  top_packages?: string[];
+  notable_files: string[];
+  members: string[];
+}
+
+export interface ReverseReport {
+  path: string;
+  name: string;
+  size: number;
+  md5: string;
+  sha1: string;
+  sha256: string;
+  format: string;
+  kind: string;
+  arch: string;
+  bits: number;
+  endian: string;
+  entry: number;
+  image_base?: number;
+  language?: string;
+  compiler?: Record<string, string>;
+  stripped: boolean;
+  packed?: string;
+  entropy: number;
+  security?: Record<string, string>;
+  sections: ReverseSection[];
+  imports: { library: string; functions: string[] }[];
+  exports: string[];
+  libraries: string[];
+  function_count: number;
+  notes: string[];
+  interesting: Record<string, string[]>;
+  apk?: ReverseAPK;
+  archive?: ReverseArchive;
+  can_disassemble: boolean;
+}
+
+export interface ReverseString {
+  offset: number;
+  value: string;
+  encoding: string;
+  category?: string;
+}
+
+export interface ReverseFunction {
+  name: string;
+  addr: number;
+  size: number;
+}
+
+export interface ReverseInstruction {
+  addr: number;
+  bytes: string;
+  text: string;
+  kind?: string;
+  target?: string;
+}
+
+export interface ReverseDisassembly {
+  arch: string;
+  start: number;
+  function?: string;
+  instructions: ReverseInstruction[];
+  calls: string[];
+  truncated: boolean;
+}
+
+export interface QueuedMessage {
+  id: number;
+  text: string;
+  attachments?: ChatAttachment[];
+  created_at: string;
 }

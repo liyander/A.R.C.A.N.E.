@@ -211,6 +211,8 @@ var builtinAgents = []builtinAgent{
 	{"auto", "Auto", "assistant", "Platform operations assistant: uses tools to manage tasks (create/view/pause/give hints) and assets, and can create/modify skills, custom tools, and MCP servers.", nil, false, nil},
 	// Pentest: built-in "solo pentest" agent. Driven from the chat page, it walks the whole pentest chain alone from recon to wrap-up, planning, executing, and verifying itself. Interactive shell is on by default.
 	{"pentest", "Pentest", "assistant", "Solo pentest agent: walks the whole chain alone, recon -> attack surface -> deep exploitation -> verification -> wrap-up, planning, executing, and adversarially verifying on its own.", nil, true, intp(0)},
+	// Reverse Engineer: built-in AI assistant of the Reverse engineering page (also listed on the chat page). Static analysis through the re_* tools plus every platform tool and skill.
+	{"reverser", "Reverse Engineer", "assistant", "AI reverse-engineering assistant: analyzes binaries, libraries, APKs and JARs with the re_* tools, explains code, hunts for secrets, auth and license logic and vulnerabilities, and can use tasks, skills and every platform tool.", nil, true, intp(3600)},
 }
 
 // seedBuiltins inserts the fixed built-in agents and their variable catalog (idempotent).

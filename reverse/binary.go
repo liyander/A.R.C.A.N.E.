@@ -7,7 +7,7 @@ package reverse
 
 import (
 	"bytes"
-	"crypto/md5" //nolint:gosec // file identification hash, not security
+	"crypto/md5"  //nolint:gosec // file identification hash, not security
 	"crypto/sha1" //nolint:gosec // file identification hash, not security
 	"crypto/sha256"
 	"debug/buildinfo"
@@ -53,35 +53,35 @@ type Function struct {
 
 // Report is the full static analysis of one file.
 type Report struct {
-	Path       string            `json:"path"`
-	Name       string            `json:"name"`
-	Size       int64             `json:"size"`
-	MD5        string            `json:"md5"`
-	SHA1       string            `json:"sha1"`
-	SHA256     string            `json:"sha256"`
-	Format     string            `json:"format"` // ELF, PE, Mach-O, APK, JAR, DEX, ZIP, data
-	Kind       string            `json:"kind"`   // executable, shared library, object, ...
-	Arch       string            `json:"arch"`
-	Bits       int               `json:"bits"`
-	Endian     string            `json:"endian"`
-	Entry      uint64            `json:"entry"`
-	ImageBase  uint64            `json:"image_base,omitempty"`
-	Language   string            `json:"language,omitempty"` // Go, Rust, .NET, C/C++ ...
-	Compiler   map[string]string `json:"compiler,omitempty"` // Go build info and similar
-	Stripped   bool              `json:"stripped"`
-	Packed     string            `json:"packed,omitempty"` // reason it looks packed
-	Entropy    float64           `json:"entropy"`
-	Security   map[string]string `json:"security,omitempty"`
-	Sections   []Section         `json:"sections"`
-	Imports    []Import          `json:"imports"`
-	Exports    []string          `json:"exports"`
-	Libraries  []string          `json:"libraries"`
-	FuncCount  int               `json:"function_count"`
-	Notes      []string          `json:"notes"`
+	Path        string              `json:"path"`
+	Name        string              `json:"name"`
+	Size        int64               `json:"size"`
+	MD5         string              `json:"md5"`
+	SHA1        string              `json:"sha1"`
+	SHA256      string              `json:"sha256"`
+	Format      string              `json:"format"` // ELF, PE, Mach-O, APK, JAR, DEX, ZIP, data
+	Kind        string              `json:"kind"`   // executable, shared library, object, ...
+	Arch        string              `json:"arch"`
+	Bits        int                 `json:"bits"`
+	Endian      string              `json:"endian"`
+	Entry       uint64              `json:"entry"`
+	ImageBase   uint64              `json:"image_base,omitempty"`
+	Language    string              `json:"language,omitempty"` // Go, Rust, .NET, C/C++ ...
+	Compiler    map[string]string   `json:"compiler,omitempty"` // Go build info and similar
+	Stripped    bool                `json:"stripped"`
+	Packed      string              `json:"packed,omitempty"` // reason it looks packed
+	Entropy     float64             `json:"entropy"`
+	Security    map[string]string   `json:"security,omitempty"`
+	Sections    []Section           `json:"sections"`
+	Imports     []Import            `json:"imports"`
+	Exports     []string            `json:"exports"`
+	Libraries   []string            `json:"libraries"`
+	FuncCount   int                 `json:"function_count"`
+	Notes       []string            `json:"notes"`
 	Interesting map[string][]string `json:"interesting"`
-	APK        *APKInfo          `json:"apk,omitempty"`
-	Archive    *ArchiveInfo      `json:"archive,omitempty"`
-	CanDisasm  bool              `json:"can_disassemble"`
+	APK         *APKInfo            `json:"apk,omitempty"`
+	Archive     *ArchiveInfo        `json:"archive,omitempty"`
+	CanDisasm   bool                `json:"can_disassemble"`
 }
 
 // ReadFile reads a file with the size cap.
@@ -687,7 +687,9 @@ func analyzePE(r *Report, data []byte) error {
 		r.Exports = append(r.Exports, e.Name)
 	}
 	r.Stripped = len(p.f.Symbols) == 0
-	r.FuncCount = len(peFunctions(p, data))
+	if im, err := loadImage(data); err == nil {
+		r.FuncCount = len(im.funcs)
+	}
 	dc := p.dllChars
 	on := func(b bool) string {
 		if b {

@@ -113,7 +113,7 @@ function TopNav() {
       {/* Page strip for the current section. */}
       <nav
         aria-label={`${section.label} pages`}
-        className="no-scrollbar flex h-11 items-stretch gap-1 overflow-x-auto border-b bg-background/95 px-3 backdrop-blur sm:px-5"
+        className="no-scrollbar flex h-11 items-stretch gap-1 overflow-x-auto border-b bg-background px-3 sm:px-5"
       >
         {section.items.map((item) => {
           if (!("url" in item) || !item.url) return null;

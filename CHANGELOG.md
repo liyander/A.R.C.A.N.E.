@@ -9,6 +9,7 @@ Notable changes to this project are recorded in this file. The format follows [K
 - **The product is now A.R.C.A.N.E.** (Automatic Reconnaissance & Critical Attack Network Engine), with a new logo and favicon. Environment variables, the binary name, the module path and the sign-in username are unchanged so existing deployments keep working.
 - **New web interface**: a two-row top navigation (sections, then the pages of the current section) replaces the sidebar, with a status bar, a page search (`Ctrl+K`), multiple theme presets in light and dark, and redesigned sign-in and setup pages. See `docs/operator-console.md`.
 - **Typeface and text size** can be chosen under System settings → Appearance; both are stored in the browser.
+- **Fixed:** the page-navigation row under the top bar was slightly transparent, so the page heading showed through it while scrolling. It is now opaque.
 
 ### Agent toolkit
 
@@ -30,6 +31,18 @@ Notable changes to this project are recorded in this file. The format follows [K
 - **Submission export** on findings: HackerOne / Bugcrowd layouts and a CVSS 3.1 calculator whose vector is stored with the finding.
 - **Operator alerts** for callback hits, pending approvals, budgets reached and surface changes, sent to all enabled notification channels; **Discord** and **Slack** channel types were added.
 - New tables `task_hints`, `oob_tokens`, `oob_hits`, `surface_watches`, `surface_changes`, `repeater_history` and `finding_cvss` are created automatically. See `docs/hunting-tools.md`.
+
+### Reverse engineering
+
+- **New page Operate → Reverse engineering**: static analysis of ELF, PE, Mach-O, APK, JAR/WAR and ZIP files. It shows hardening flags, sections with entropy, imports and exports, classified strings, functions (recovered from stripped Go binaries too), disassembly for x86, x86-64, ARM and ARM64, and a hex view. APKs also get a decoded manifest, exported components, deep links, frameworks and security observations; native libraries and archive members can be extracted and analyzed. Nothing is executed.
+- **AI-assisted reverse engineering**: an on/off **AI assistant** panel on the page, backed by a new built-in **Reverse Engineer** agent.
+  - **Context:** it sees the open file, tab, function on screen and selection.
+  - **Tools:** it uses the `re_*` tools, the shell, every task and platform tool that works outside a task run, and every skill.
+  - **Commands:** `/triage`, `/secrets`, `/vulns`, `/explain`, `/auth`, `/network` and `/<skill>`.
+  - **Tasks:** it can link to a task to pass on what it finds.
+  - **Page buttons:** "Triage with AI", "Explain" (Disassembly) and "Ask AI" (Strings).
+- **Message queue for conversations**: a message sent while the agent is replying can wait in a queue (`"queue": true`) and runs in order when the reply ends. The queue appears in the messages response, items can be removed (`DELETE /api/conversations/{id}/queue/{qid}`) or cleared (`DELETE /api/conversations/{id}/queue`), and stop accepts `?clear_queue=1`. Sends may also carry agent-only `context`, which is not written to the transcript.
+- **Agent tools** `re_analyze`, `re_strings`, `re_functions`, `re_disassemble`, `re_hexdump` and `re_extract` for workers and the main agent. Uploaded files are stored in the workspace folder `reverse/`; no database tables were added. See `docs/reverse-engineering.md`.
 
 ### SAST / DAST correlation
 
