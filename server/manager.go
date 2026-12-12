@@ -373,6 +373,12 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if err := pg.EnsureLLMUsageTable(); err != nil {
 		log.Printf("[llmusage] create table: %v", err)
 	}
+	if err := pg.EnsureAgentPowerTables(); err != nil {
+		log.Printf("[agent-power] create tables: %v", err)
+	}
+	if err := pg.EnsureHuntTables(); err != nil {
+		log.Printf("[hunt] create tables: %v", err)
+	}
 	m := &Manager{dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg)}
 	if proxyAddr != "" {
 		tr, err := traffic.Open(filepath.Join(dir, "traffic"), proxyAddr)

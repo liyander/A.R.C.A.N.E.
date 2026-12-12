@@ -11,6 +11,8 @@ export const KIND_LABEL: Record<string, string> = {
   webhook: "Generic webhook",
   telegram: "Telegram",
   email: "Email",
+  discord: "Discord",
+  slack: "Slack",
 };
 
 // Config field definitions for each channel.
@@ -52,7 +54,12 @@ export const CHANNEL_FIELDS: Record<string, FieldDef[]> = {
       kind: "text",
       placeholder: "https://open.feishu.cn/open-apis/bot/v2/hook/...",
     },
-    { key: "secret", label: "Signature verification secret", kind: "password", help: "Fill in when the bot has signature verification enabled; otherwise leave empty" },
+    {
+      key: "secret",
+      label: "Signature verification secret",
+      kind: "password",
+      help: "Fill in when the bot has signature verification enabled; otherwise leave empty",
+    },
   ],
   wecom: [
     {
@@ -75,7 +82,12 @@ export const CHANNEL_FIELDS: Record<string, FieldDef[]> = {
         { value: "GET", label: "GET (no body)" },
       ],
     },
-    { key: "headers", label: "Custom headers", kind: "kv", help: "One KEY=VALUE per line, e.g. Authorization=Bearer xxx" },
+    {
+      key: "headers",
+      label: "Custom headers",
+      kind: "kv",
+      help: "One KEY=VALUE per line, e.g. Authorization=Bearer xxx",
+    },
     {
       key: "body_template",
       label: "Body template",
@@ -84,6 +96,25 @@ export const CHANNEL_FIELDS: Record<string, FieldDef[]> = {
         "Leave empty for the built-in default template. Variables: {{.Title}} {{.Batch}} {{.Count}} {{.HomeURL}} {{.SentAt}}, " +
         "plus .Name/.VulnClass/.Severity/.Summary/.Assets/.DetailURL/.StatusLabel under range .Items. " +
         "Insert strings with {{json .Xxx}} rather than {{.Xxx}}, or quotes in titles will break the JSON.",
+    },
+  ],
+  discord: [
+    {
+      key: "webhook",
+      label: "Webhook URL",
+      kind: "password",
+      placeholder: "https://discord.com/api/webhooks/...",
+      help: "Channel settings → Integrations → Webhooks → New webhook → Copy webhook URL",
+    },
+    { key: "username", label: "Bot name (optional)", kind: "text", placeholder: "ARCANE" },
+  ],
+  slack: [
+    {
+      key: "webhook",
+      label: "Webhook URL",
+      kind: "password",
+      placeholder: "https://hooks.slack.com/services/...",
+      help: "Create an app with Incoming Webhooks enabled, add it to a channel, then copy its webhook URL",
     },
   ],
   telegram: [
@@ -110,7 +141,12 @@ export const CHANNEL_FIELDS: Record<string, FieldDef[]> = {
     { key: "password", label: "Password / app password", kind: "password" },
     { key: "from", label: "From", kind: "text", placeholder: "artex@example.com" },
     { key: "to", label: "To", kind: "list", help: "Separate multiple addresses with commas" },
-    { key: "tls", label: "Implicit TLS", kind: "switch", help: "On for port 465; keep off for 587 (STARTTLS is used automatically)" },
+    {
+      key: "tls",
+      label: "Implicit TLS",
+      kind: "switch",
+      help: "On for port 465; keep off for 587 (STARTTLS is used automatically)",
+    },
   ],
 };
 

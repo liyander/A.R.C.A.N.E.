@@ -14,6 +14,7 @@ import {
   RadioTowerIcon,
   SearchIcon,
   Trash2Icon,
+  Repeat2Icon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -754,6 +755,20 @@ export default function TrafficPage() {
                     {selected.status}
                   </Badge>
                   <span className="ml-auto text-xs text-muted-foreground tabular-nums">{fmtTime(selected.ts)}</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7"
+                    disabled={detailLoading || !detail?.req}
+                    onClick={() => {
+                      sessionStorage.setItem("arcane_repeater_request", requestWithHost(detail?.req ?? "", selected));
+                      sessionStorage.setItem("arcane_repeater_scheme", selected.url.startsWith("http://") ? "http" : "https");
+                      window.location.assign("/function/repeater");
+                    }}
+                  >
+                    <Repeat2Icon aria-hidden="true" />
+                    Send to Repeater
+                  </Button>
                 </div>
                 <SheetTitle className="break-all font-mono">{selected.host}</SheetTitle>
                 <SheetDescription className="break-all font-mono">{selected.url}</SheetDescription>

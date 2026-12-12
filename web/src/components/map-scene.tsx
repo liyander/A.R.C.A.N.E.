@@ -311,7 +311,7 @@ export function MapScene({ variant, nodes, links, onSelect }: {
   return <div className="relative h-[min(68vh,750px)] min-h-[440px] overflow-hidden rounded-md border bg-muted/30">
     <div ref={host} className="absolute inset-0" aria-hidden="true" />
     {error && <div className="absolute inset-0 grid place-items-center p-8 text-center text-sm text-muted-foreground">{error}</div>}
-    <div className="pointer-events-none absolute left-3 top-3 rounded border bg-card/90 px-3 py-2 font-mono text-[11px] text-muted-foreground shadow-sm backdrop-blur-sm">Drag to orbit · Scroll to zoom · Click to inspect</div>
+    <div className="pointer-events-none absolute left-3 top-3 rounded border bg-card/90 px-3 py-2 font-mono text-[12px] text-muted-foreground shadow-sm backdrop-blur-sm">Drag to orbit · Scroll to zoom · Click to inspect</div>
     <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1 rounded border bg-card/95 p-1 shadow-sm backdrop-blur-sm">
       <Button size="sm" variant={view === "3d" ? "secondary" : "ghost"} onClick={() => resetCamera("3d")}>3D</Button>
       <Button size="sm" variant={view === "top" ? "secondary" : "ghost"} onClick={() => resetCamera("top")}>Top</Button>

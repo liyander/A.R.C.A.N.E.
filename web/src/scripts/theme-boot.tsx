@@ -104,6 +104,11 @@ export function ThemeBootScript() {
 
         root.style.colorScheme = resolvedMode === "dark" ? "dark" : "light";
 
+        var textSize = readLocal("arcane_text_size");
+        if (textSize === "compact" || textSize === "large" || textSize === "xlarge") {
+          root.setAttribute("data-text-size", textSize);
+        }
+
       } catch (e) {
         console.warn("ThemeBootScript error:", e);
       }

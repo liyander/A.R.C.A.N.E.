@@ -40,6 +40,8 @@ func jsonResult(v any) (actool.Result, error) {
 func (s *Server) hostTools() ([]actool.CoreTool, map[string][]string) {
 	tools := append(s.m.HostTools(), s.orchestrationTools()...)
 	tools = append(tools, s.findingRetestTools()...)
+	tools = append(tools, s.agentPowerTools()...) // test accounts, access comparison, playbooks
+	tools = append(tools, s.huntTools()...)       // callbacks, JS analysis, surface watches
 	tools = append(tools, s.researchFeatureTools()...)
 	tools = append(tools, s.platformTools()...) // platform operation tools (create/modify skills/tools/MCP, for Auto)
 	custom, err := s.customTools()

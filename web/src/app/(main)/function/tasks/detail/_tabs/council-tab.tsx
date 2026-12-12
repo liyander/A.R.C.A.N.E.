@@ -551,7 +551,7 @@ function Thread({
                 {m.kind === "decision" && <GavelIcon className="size-3.5" aria-hidden="true" />}
                 {m.author}
               </span>
-              <Badge variant={m.kind === "error" ? "destructive" : "outline"} className="h-5 px-1.5 text-[11px]">
+              <Badge variant={m.kind === "error" ? "destructive" : "outline"} className="h-5 px-1.5 text-[12px]">
                 {KIND_LABEL[m.kind] ?? m.kind}
               </Badge>
               {m.round > 0 && <span className="text-muted-foreground">round {m.round}</span>}

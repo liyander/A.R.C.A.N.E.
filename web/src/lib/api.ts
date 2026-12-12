@@ -8,9 +8,6 @@ import type { ChatMention } from "@/lib/chat-mentions";
 import { http, post } from "@/lib/http";
 import type {
   ActiveFindingRetest,
-  CouncilMessage,
-  TaskCouncilConfig,
-  TaskCouncilState,
   Activity,
   Agent,
   AgentDetail,
@@ -29,6 +26,8 @@ import type {
   CompanyScopeRule,
   Conversation,
   ConvTokenSummary,
+  CorrelationStatus,
+  CouncilMessage,
   CoverageAssetRefs,
   CoverageGraphData,
   DailyTokenBucket,
@@ -39,11 +38,11 @@ import type {
   ExplorationNodePage,
   ExplorationNodeQuery,
   Finding,
-  FindingExploit,
-  FindingPoCRun,
   FindingAssetTree,
   FindingDeepenResponse,
+  FindingExploit,
   FindingGroupsPage,
+  FindingPoCRun,
   FindingQuery,
   FindingRetest,
   FindingStats,
@@ -76,15 +75,14 @@ import type {
   NotificationMeta,
   PromptVar,
   PromptVersion,
-  SessionTokenUsage,
-  Settings,
-  Severity,
   SastCorrelation,
   SastFinding,
   SastImportResult,
   SastRouteScan,
   SastStatus,
-  CorrelationStatus,
+  SessionTokenUsage,
+  Settings,
+  Severity,
   SkillCall,
   SkillItem,
   SSProject,
@@ -97,6 +95,8 @@ import type {
   TaskAssetScopeMutation,
   TaskCategory,
   TaskConstraint,
+  TaskCouncilConfig,
+  TaskCouncilState,
   TaskGoal,
   TaskLLMResolutions,
   TaskNode,
@@ -596,15 +596,33 @@ export const api = {
       `/exploration/findings/${id}${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`,
     ),
   findingExploit: (id: string, contextTaskId?: string) =>
-    get<FindingExploit>(`/exploration/findings/${encodeURIComponent(id)}/exploit${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`),
+    get<FindingExploit>(
+      `/exploration/findings/${encodeURIComponent(id)}/exploit${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`,
+    ),
   saveFindingExploit: (id: string, draft: FindingExploit, contextTaskId?: string) =>
-    put<FindingExploit>(`/exploration/findings/${encodeURIComponent(id)}/exploit${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`, draft),
+    put<FindingExploit>(
+      `/exploration/findings/${encodeURIComponent(id)}/exploit${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`,
+      draft,
+    ),
   findingPoCRuns: (id: string, contextTaskId?: string) =>
-    get<FindingPoCRun[]>(`/exploration/findings/${encodeURIComponent(id)}/poc-runs${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`),
+    get<FindingPoCRun[]>(
+      `/exploration/findings/${encodeURIComponent(id)}/poc-runs${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`,
+    ),
   runFindingPoC: (id: string, artifactPath: string, contextTaskId?: string) =>
-    post<FindingPoCRun>(`/exploration/findings/${encodeURIComponent(id)}/poc-runs${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`, {artifact_path: artifactPath}),
-  setFindingPoCVerdict: (id: string, runId: number, verdict: "unconfirmed" | "confirmed" | "rejected", contextTaskId?: string) =>
-    http<{ok:boolean}>(`/exploration/findings/${encodeURIComponent(id)}/poc-runs/${runId}${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`, {method:"PATCH", body:JSON.stringify({verdict})}),
+    post<FindingPoCRun>(
+      `/exploration/findings/${encodeURIComponent(id)}/poc-runs${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`,
+      { artifact_path: artifactPath },
+    ),
+  setFindingPoCVerdict: (
+    id: string,
+    runId: number,
+    verdict: "unconfirmed" | "confirmed" | "rejected",
+    contextTaskId?: string,
+  ) =>
+    http<{ ok: boolean }>(
+      `/exploration/findings/${encodeURIComponent(id)}/poc-runs/${runId}${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`,
+      { method: "PATCH", body: JSON.stringify({ verdict }) },
+    ),
   findingTraffic: (id: string, contextTask?: string) =>
     get<FindingTraffic>(
       `/exploration/findings/${id}/traffic${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
@@ -837,8 +855,7 @@ export const api = {
   // Channels are multi-instance resources (one type can have multiple bots, each with its own filters), so they form their own group
   // instead of being stuffed into the flat settings key/values.
   notifyMeta: () => get<NotificationMeta>(`/notify/meta`),
-  notifyChannels: () =>
-    get<{ channels: NotificationChannel[] }>(`/notify/channels`).then((r) => arr(r.channels)),
+  notifyChannels: () => get<{ channels: NotificationChannel[] }>(`/notify/channels`).then((r) => arr(r.channels)),
   notifyCreateChannel: (payload: {
     name: string;
     kind: string;
@@ -963,9 +980,9 @@ export const api = {
   saveTaskCouncil: (taskId: string, council: TaskCouncilConfig) =>
     put<TaskCouncilState>(`/tasks/${taskId}/council`, council),
   councilMessages: (taskId: string, after = 0) =>
-    get<{ messages: CouncilMessage[] | null }>(`/tasks/${taskId}/council/messages${after > 0 ? `?after=${after}` : ""}`).then((r) =>
-      arr(r.messages),
-    ),
+    get<{ messages: CouncilMessage[] | null }>(
+      `/tasks/${taskId}/council/messages${after > 0 ? `?after=${after}` : ""}`,
+    ).then((r) => arr(r.messages)),
   saveLLMProfile: (p: {
     id?: number; // omit/0 = create; set = update that profile
     name: string;
@@ -1320,4 +1337,238 @@ export const api = {
   // Returns at 202; the actual download runs in the background, with progress via /api/update/stream.
   applyUpdate: () => post<{ ok: boolean; target: string }>(`/update/apply`),
   rollbackUpdate: () => post<{ ok: boolean }>(`/update/rollback`),
+  // ---- agent power: test accounts, budgets, kill switch, playbooks ----
+  taskAccounts: (taskId: string) =>
+    get<{ accounts: TaskAccount[] }>(`/tasks/${encodeURIComponent(taskId)}/accounts`).then((r) => arr(r.accounts)),
+  saveTaskAccount: (taskId: string, input: TaskAccountInput, id?: number) =>
+    id
+      ? put<TaskAccount>(`/tasks/${encodeURIComponent(taskId)}/accounts/${id}`, input)
+      : post<TaskAccount>(`/tasks/${encodeURIComponent(taskId)}/accounts`, input),
+  deleteTaskAccount: (taskId: string, id: number) =>
+    del<{ deleted: boolean }>(`/tasks/${encodeURIComponent(taskId)}/accounts/${id}`),
+  taskBudget: (taskId: string) => get<TaskBudget>(`/tasks/${encodeURIComponent(taskId)}/budget`),
+  setTaskBudget: (taskId: string, tokenBudget: number) =>
+    put<TaskBudget>(`/tasks/${encodeURIComponent(taskId)}/budget`, { token_budget: tokenBudget }),
+  stopAllTasks: () => post<{ paused: string[]; failed: string[] }>("/tasks/stop-all"),
+  playbooks: (q = "") =>
+    get<{ playbooks: Playbook[] }>(`/playbooks${q ? `?q=${encodeURIComponent(q)}` : ""}`).then((r) => arr(r.playbooks)),
+  savePlaybook: (input: PlaybookInput, id?: number) =>
+    id ? put<Playbook>(`/playbooks/${id}`, input) : post<Playbook>("/playbooks", input),
+  deletePlaybook: (id: number) => del<{ deleted: boolean }>(`/playbooks/${id}`),
+  playbookFromFinding: (findingId: string) =>
+    post<{ playbook: Playbook; created: boolean }>(`/exploration/findings/${encodeURIComponent(findingId)}/playbook`),
+
+  // Hunt features: callbacks, surface watches, repeater, hints, scope import, submission export.
+  huntSettings: () => get<HuntSettings>("/hunt/settings"),
+  saveHuntSettings: (s: Partial<HuntSettings>) => put<HuntSettings>("/hunt/settings", s),
+  callbacks: (taskId?: string) =>
+    get<{ tokens: OOBToken[]; hits: OOBHit[]; public_base: string; domain: string }>(
+      `/callbacks${taskId ? `?task=${encodeURIComponent(taskId)}` : ""}`,
+    ).then((r) => ({ ...r, tokens: arr(r.tokens), hits: arr(r.hits) })),
+  createCallback: (label: string) => post<{ token: string }>("/callbacks", { label }),
+  deleteCallback: (token: string) => del<{ ok: boolean }>(`/callbacks/${encodeURIComponent(token)}`),
+  watches: () =>
+    get<{ watches: SurfaceWatch[]; changes: SurfaceChange[] }>("/watches").then((r) => ({
+      watches: arr(r.watches),
+      changes: arr(r.changes),
+    })),
+  saveWatch: (w: SurfaceWatchInput, id?: number) =>
+    id ? put<SurfaceWatch>(`/watches/${id}`, w) : post<SurfaceWatch>("/watches", w),
+  deleteWatch: (id: number) => del<{ ok: boolean }>(`/watches/${id}`),
+  checkWatch: (id: number) => post<{ watch: SurfaceWatch; change: SurfaceChange | null }>(`/watches/${id}/check`),
+  repeaterSend: (r: RepeaterRequest) => post<RepeaterEntry>("/repeater/send", r),
+  repeaterHistory: () => get<{ entries: RepeaterEntry[] }>("/repeater/history").then((r) => arr(r.entries)),
+  clearRepeaterHistory: () => del<{ ok: boolean }>("/repeater/history"),
+  taskHints: (taskId: string) =>
+    get<{ hints: TaskHint[] }>(`/tasks/${encodeURIComponent(taskId)}/hints`).then((r) => arr(r.hints)),
+  addTaskHint: (taskId: string, text: string) => post<TaskHint>(`/tasks/${encodeURIComponent(taskId)}/hints`, { text }),
+  setTaskHintActive: (taskId: string, id: number, active: boolean) =>
+    patch<{ ok: boolean }>(`/tasks/${encodeURIComponent(taskId)}/hints/${id}`, { active }),
+  deleteTaskHint: (taskId: string, id: number) =>
+    del<{ ok: boolean }>(`/tasks/${encodeURIComponent(taskId)}/hints/${id}`),
+  importScope: (taskId: string, text: string, dryRun: boolean) =>
+    post<{ entries: ScopeImportEntry[]; added?: number; excluded?: number; failed?: string[] }>(
+      `/tasks/${encodeURIComponent(taskId)}/scope/import`,
+      { text, dry_run: dryRun },
+    ),
+  findingCVSS: (id: string) => get<FindingCVSS>(`/exploration/findings/${encodeURIComponent(id)}/cvss`),
+  setFindingCVSS: (id: string, vector: string) =>
+    put<FindingCVSS>(`/exploration/findings/${encodeURIComponent(id)}/cvss`, { vector }),
+  findingSubmission: (id: string, platform: string) =>
+    get<FindingSubmission>(
+      `/exploration/findings/${encodeURIComponent(id)}/submission?platform=${encodeURIComponent(platform)}`,
+    ),
 };
+
+export interface TaskAccount {
+  id: number;
+  task_id: number;
+  label: string;
+  role: string;
+  username: string;
+  has_password: boolean;
+  login_url: string;
+  headers: Record<string, string>;
+  notes: string;
+  updated_at: string;
+}
+
+export interface TaskAccountInput {
+  label: string;
+  role: string;
+  username: string;
+  password: string;
+  login_url: string;
+  headers: Record<string, string>;
+  notes: string;
+}
+
+export interface TaskBudget {
+  task_id: number;
+  token_budget: number;
+  tokens_used: number;
+  findings?: number;
+  tokens_per_finding?: number;
+  tripped_at?: string | null;
+}
+
+export interface Playbook {
+  id: number;
+  title: string;
+  vulnclass: string;
+  tags: string[];
+  when_to_use: string;
+  steps: string;
+  source_finding_id?: number | null;
+  source_task_id?: number | null;
+  created_by: string;
+  uses: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlaybookInput {
+  title: string;
+  vulnclass: string;
+  tags: string[];
+  when_to_use: string;
+  steps: string;
+}
+
+export interface HuntSettings {
+  oob_listen: string;
+  oob_public_base: string;
+  oob_domain: string;
+  operator_alerts: boolean;
+}
+
+export interface OOBToken {
+  token: string;
+  task_id?: number;
+  intent_id?: number;
+  label: string;
+  created_at: string;
+  hits: number;
+  last_hit_at?: string;
+}
+
+export interface OOBHit {
+  id: number;
+  token: string;
+  remote_addr: string;
+  method: string;
+  host: string;
+  path: string;
+  headers: string;
+  body: string;
+  created_at: string;
+}
+
+export interface SurfaceWatch {
+  id: number;
+  task_id?: number;
+  url: string;
+  label: string;
+  interval_min: number;
+  enabled: boolean;
+  last_checked_at?: string;
+  last_status: number;
+  last_hash: string;
+  last_items: string[];
+  last_error: string;
+  created_by: string;
+  created_at: string;
+  changes: number;
+}
+
+export interface SurfaceWatchInput {
+  url: string;
+  label: string;
+  interval_min: number;
+  enabled?: boolean;
+  task_id?: number;
+}
+
+export interface SurfaceChange {
+  id: number;
+  watch_id: number;
+  url?: string;
+  added: string[];
+  removed: string[];
+  summary: string;
+  created_at: string;
+}
+
+export interface RepeaterRequest {
+  method: string;
+  url: string;
+  headers: string;
+  body: string;
+  via_proxy: boolean;
+  follow_redirects: boolean;
+}
+
+export interface RepeaterEntry {
+  id: number;
+  method: string;
+  url: string;
+  req_headers: string;
+  req_body: string;
+  status: number;
+  resp_headers: string;
+  resp_body: string;
+  duration_ms: number;
+  error: string;
+  created_at: string;
+}
+
+export interface TaskHint {
+  id: number;
+  text: string;
+  active: boolean;
+  created_at: string;
+}
+
+export interface ScopeImportEntry {
+  raw: string;
+  kind: string;
+  value: string;
+  in_scope: boolean;
+  skip?: string;
+}
+
+export interface FindingCVSS {
+  vector: string;
+  score: number;
+  severity: string;
+}
+
+export interface FindingSubmission {
+  platform: string;
+  title: string;
+  severity: string;
+  cvss_vector: string;
+  cvss_score: number;
+  body: string;
+  asset: string;
+}

@@ -52,6 +52,7 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import { FindingDetailView } from "./detail/finding-detail-view";
 import { AssetTree, assetPathOf } from "./_components/asset-tree";
 import {
   FINDING_STATUSES,
@@ -67,11 +68,12 @@ import {
 
 const FINDING_LIST_PREFERENCE_KEY = "artex_finding_list_preferences";
 
-// List views: flat = one big cross-task table (default); grouped = collapsible groups per task;
+// List views: queue = triage list with the selected finding open beside it (default);
+// flat = one big cross-task table; grouped = collapsible groups per task;
 // asset = asset tree on the left + findings under the selected subtree on the right.
-type FindingView = "flat" | "grouped" | "asset";
+type FindingView = "queue" | "flat" | "grouped" | "asset";
 
-const FINDING_VIEWS: FindingView[] = ["flat", "grouped", "asset"];
+const FINDING_VIEWS: FindingView[] = ["queue", "flat", "grouped", "asset"];
 
 // One-off snapshot of the asset tree. Unlike the other two views, the asset view doesn't poll: it only re-queries on entering the view,
 // changing filters, or after this page changes a finding.
@@ -129,7 +131,8 @@ const EMPTY_STATS: FindingStats = {
 };
 
 export default function FindingsPage() {
-  const [view, setView] = React.useState<FindingView>("flat");
+  const [view, setView] = React.useState<FindingView>("queue");
+  const [queueId, setQueueId] = React.useState<string | null>(null);
   const [severity, setSeverity] = React.useState<"all" | Severity>("all");
   const [status, setStatus] = React.useState<"all" | FindingStatus>("all");
   const [vulnclass, setVulnclass] = React.useState<string>("all");
@@ -482,7 +485,7 @@ export default function FindingsPage() {
         void loadAssetTree();
         return;
       }
-      if (view === "flat") {
+      if (view === "flat" || view === "queue") {
         // When the last page is emptied, the out-of-range correction effect steps the page back and reloads.
         void loadFlat();
         return;
@@ -534,7 +537,7 @@ export default function FindingsPage() {
     if (!preferencesHydrated) return;
     void activeRetestFingerprint; // Also refresh triage status after a retest finishes, including the non-polling asset view.
     const refresh = async () => {
-      if (view === "flat" || view === "asset") {
+      if (view === "flat" || view === "queue" || view === "asset") {
         if (!flatStateRef.current.loading) await loadFlat();
         return;
       }
@@ -839,23 +842,100 @@ export default function FindingsPage() {
     </Card>
   );
 
+  // The queue keeps one finding open; fall back to the first one on the page.
+  const queueItems = flat.items;
+  const queueSelected =
+    queueItems.find((f) => f.finding_id && f.finding_id === queueId) ?? queueItems.find((f) => f.finding_id) ?? null;
+
+  const queuePane = (
+    <div className="grid min-h-[36rem] overflow-hidden rounded-lg border bg-card lg:grid-cols-[22rem_minmax(0,1fr)] xl:grid-cols-[26rem_minmax(0,1fr)]">
+      <div className="flex min-h-0 flex-col border-b lg:border-r lg:border-b-0">
+        {flat.loading && !flat.loaded ? (
+          <div className="flex min-h-36 items-center justify-center">
+            <Spinner />
+          </div>
+        ) : queueItems.length === 0 ? (
+          <p className="px-4 py-6 text-sm text-muted-foreground">
+            No findings match these filters. Clear a filter, or wait for workers to prove one.
+          </p>
+        ) : (
+          <ul aria-label="Findings" className="max-h-[calc(100vh-17rem)] min-h-0 flex-1 divide-y overflow-y-auto">
+            {queueItems.map((f) => {
+              const selected = queueSelected === f;
+              const label = f.name || f.vulnclass || "Finding";
+              return (
+                <li key={findingRowKey(f)}>
+                  <button
+                    type="button"
+                    disabled={!f.finding_id}
+                    aria-current={selected ? "true" : undefined}
+                    onClick={() => f.finding_id && setQueueId(f.finding_id)}
+                    className={cn(
+                      "block w-full px-4 py-2.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-default",
+                      selected && "bg-accent/60 shadow-[inset_3px_0_0_var(--primary)]",
+                    )}
+                  >
+                    <span className="flex items-center gap-2 text-xs">
+                      <StatusBadge domain="severity" value={f.severity} dot />
+                      <StatusBadge domain="finding" value={f.status} />
+                      <span className="num ml-auto text-muted-foreground">{fmtTime(f.ts)}</span>
+                    </span>
+                    <span className="mt-1 block font-semibold leading-snug">{label}</span>
+                    <span className="num mt-0.5 block truncate text-xs text-muted-foreground">
+                      {f.assets?.[0]?.label ?? f.task_description ?? (f.finding_id ? "" : "Not yet recorded as a finding")}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <TablePagination
+          page={flatPage}
+          pageSize={flatPageSize}
+          total={flat.total}
+          onPageChange={setFlatPage}
+          onPageSizeChange={(nextSize) => {
+            setFlatPageSize(nextSize);
+            setFlatPage(1);
+          }}
+          pageSizeOptions={[20, 50, 100]}
+        />
+      </div>
+      <div className="min-w-0">
+        {queueSelected?.finding_id ? (
+          <FindingDetailView
+            key={queueSelected.finding_id}
+            id={queueSelected.finding_id}
+            contextTaskId={task !== "all" && task !== UNASSIGNED_TASK ? task : undefined}
+            embedded
+            onChanged={() => void loadFlat()}
+          />
+        ) : (
+          <p className="px-6 py-8 text-sm text-muted-foreground">Select a finding to see its evidence and give a verdict.</p>
+        )}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="flex flex-1 flex-col gap-4 md:gap-6">
+    <div className="flex flex-1 flex-col gap-4">
       <header className="page-header">
         <div>
           <h1 className="page-title">Findings</h1>
-          <p className="page-description">Review and organize findings across tasks.</p>
+          <p className="page-description">Triage what the workers proved: check the evidence, retest, and give a verdict.</p>
         </div>
         <Tabs value={view} onValueChange={(v) => setView(v as FindingView)}>
           <TabsList>
-            <TabsTrigger value="flat">All findings</TabsTrigger>
+            <TabsTrigger value="queue">Queue</TabsTrigger>
+            <TabsTrigger value="flat">Table</TabsTrigger>
             <TabsTrigger value="grouped">By task</TabsTrigger>
             <TabsTrigger value="asset">By asset</TabsTrigger>
           </TabsList>
         </Tabs>
       </header>
-      <div className="flex flex-1 flex-col gap-4 md:gap-6">
-        <fieldset className="grid min-w-0 grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-6">
+      <div className="flex flex-1 flex-col gap-3">
+        <fieldset className="flex min-w-0 flex-wrap items-center gap-1.5">
           <legend className="sr-only">Filter findings by severity or review status</legend>
           {statCards.map(({ label, value, icon: Icon, tone, active, select }) => (
             <button
@@ -864,22 +944,18 @@ export default function FindingsPage() {
               aria-pressed={active}
               onClick={select}
               className={cn(
-                "min-w-0 bg-card px-2.5 py-3 text-left transition-colors hover:bg-accent/65 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 sm:px-4",
-                active && "bg-accent text-accent-foreground",
+                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-2",
+                active && "border-foreground bg-foreground text-background hover:text-background",
               )}
             >
-              <span className="flex items-center gap-1.5 text-xs font-medium">
-                <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", tone ?? "text-primary")} />
-                {label}
-              </span>
-              <span className="mt-1.5 block text-xl font-semibold tabular-nums sm:text-2xl">
-                {statsLoaded ? value : "—"}
-              </span>
+              <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", active ? "" : (tone ?? "text-primary"))} />
+              {label}
+              <span className="num">{statsLoaded ? value : "—"}</span>
             </button>
           ))}
         </fieldset>
 
-        <div className="grid grid-cols-2 items-center gap-2 rounded-xl border bg-card p-3 sm:flex sm:flex-wrap">
+        <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
           <InputGroup className="col-span-2 w-full sm:w-72">
             <InputGroupInput
               type="search"
@@ -968,6 +1044,7 @@ export default function FindingsPage() {
           </div>
         </div>
 
+        {view === "queue" && queuePane}
         {view === "flat" && flatListCard}
 
         {view === "asset" && (

@@ -9,18 +9,12 @@ export type ThemeMode = (typeof THEME_MODE_VALUES)[number];
 export type ResolvedThemeMode = "light" | "dark";
 
 export const THEME_PRESET_OPTIONS = [
-  {
-    label: "Arcane",
-    value: "default",
-    primary: {
-      light: "#a43c2b",
-      dark: "#f3a98f",
-    },
-  },
-  { label: "Evergreen", value: "evergreen", primary: { light: "#176344", dark: "#77dfae" } },
-  { label: "Ember", value: "ember", primary: { light: "#a44722", dark: "#ffae79" } },
-  { label: "Lagoon", value: "lagoon", primary: { light: "#12658c", dark: "#72c9f6" } },
-  { label: "Graphite", value: "graphite", primary: { light: "#3d4856", dark: "#d0d8e2" } },
+  { label: "Operator", value: "default", primary: { light: "#1f5fd1", dark: "#6ca8ff" } },
+  { label: "Phosphor", value: "phosphor", primary: { light: "#15803d", dark: "#4ade80" } },
+  { label: "Amber", value: "amber", primary: { light: "#9a5300", dark: "#f5b14c" } },
+  { label: "Spectre", value: "spectre", primary: { light: "#6d28d9", dark: "#a78bfa" } },
+  { label: "Graphite", value: "graphite", primary: { light: "#141414", dark: "#ededed" } },
+  { label: "High contrast", value: "contrast", primary: { light: "#0040c1", dark: "#7fb2ff" } },
 ] as const;
 
 export const THEME_PRESET_VALUES = THEME_PRESET_OPTIONS.map((p) => p.value);

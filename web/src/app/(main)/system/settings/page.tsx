@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { CHAT_SEND_MODE_OPTIONS, type ChatSendMode, setChatSendMode, useChatSendMode } from "@/lib/chat-send-mode";
 import type { Settings } from "@/lib/types";
 
+import { AppearanceCard } from "./_components/appearance-card";
 import { UpdateCard } from "./_components/update-card";
 
 export default function SystemSettingsPage() {
@@ -266,6 +267,7 @@ export default function SystemSettingsPage() {
           row to the tallest card and leave large gaps, while columns balance by content height. Card spacing uses mb
           rather than gap, since in a multi-column layout column-gap only spaces columns; row spacing comes from the children. */}
       <div className="columns-1 gap-4 md:gap-6 lg:columns-2">
+        <AppearanceCard className="mb-4 break-inside-avoid md:mb-6" />
         <UpdateCard />
 
         <Card className="mb-4 break-inside-avoid md:mb-6">

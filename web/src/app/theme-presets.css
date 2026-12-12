@@ -1,97 +1,120 @@
-:root[data-theme-preset="evergreen"],
-:root[data-theme-preset="ember"],
-:root[data-theme-preset="lagoon"],
-:root[data-theme-preset="graphite"] {
-  --card-foreground: var(--foreground);
-  --popover: var(--card);
-  --popover-foreground: var(--foreground);
-  --secondary: color-mix(in srgb, var(--card), var(--foreground) 10%);
-  --secondary-foreground: var(--foreground);
-  --muted: color-mix(in srgb, var(--card), var(--foreground) 8%);
-  --accent: color-mix(in srgb, var(--card), var(--primary) 15%);
-  --accent-foreground: var(--foreground);
-  --border: color-mix(in srgb, var(--card), var(--foreground) 18%);
-  --input: color-mix(in srgb, var(--card), var(--foreground) 48%);
-  --ring: var(--primary);
-  --chart-1: var(--primary);
-  --sidebar: color-mix(in srgb, var(--background), var(--primary) 5%);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: color-mix(in srgb, var(--sidebar), var(--primary) 14%);
-  --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
-}
+/*
+ * Theme presets. "default" (Operator) lives in globals.css. Each preset below sets
+ * only the base palette for light and dark; borders, fills, accents and sidebar
+ * shades are derived from it in globals.css.
+ * Severity colours are separate on purpose and do not change with the theme.
+ */
 
-:root[data-theme-preset="evergreen"] {
-  --background: #eff6f2;
-  --card: #fbfefa;
-  --foreground: #13291e;
-  --muted-foreground: #486455;
-  --primary: #176344;
-  --primary-foreground: #ffffff;
-}
-
-:root[data-theme-preset="evergreen"].dark {
-  --background: #0d1d17;
-  --card: #152a21;
-  --foreground: #ebf8ef;
-  --muted-foreground: #abcbb8;
-  --primary: #77dfae;
-  --primary-foreground: #102d20;
-}
-
-:root[data-theme-preset="ember"] {
-  --background: #fff4e9;
-  --card: #fffdf8;
-  --foreground: #3b251b;
-  --muted-foreground: #735442;
-  --primary: #a44722;
-  --primary-foreground: #ffffff;
-}
-
-:root[data-theme-preset="ember"].dark {
-  --background: #211612;
-  --card: #2e1f19;
-  --foreground: #fff2e7;
-  --muted-foreground: #d9b7a5;
-  --primary: #ffae79;
-  --primary-foreground: #371c11;
-}
-
-:root[data-theme-preset="lagoon"] {
-  --background: #edf7fb;
-  --card: #faffff;
-  --foreground: #162d39;
-  --muted-foreground: #3c5968;
-  --primary: #12658c;
-  --primary-foreground: #ffffff;
-}
-
-:root[data-theme-preset="lagoon"].dark {
-  --background: #0b1b26;
-  --card: #132b3b;
-  --foreground: #e5f6ff;
-  --muted-foreground: #a4c7d8;
-  --primary: #72c9f6;
-  --primary-foreground: #0c2b3c;
-}
-
-:root[data-theme-preset="graphite"] {
-  --background: #f1f3f6;
+/* Phosphor: green signal on near-black, for long sessions. */
+:root[data-theme-preset="phosphor"] {
+  --background: #f3f7f4;
   --card: #ffffff;
-  --foreground: #1a2028;
-  --muted-foreground: #505963;
-  --primary: #3d4856;
+  --foreground: #0f1a13;
+  --muted-foreground: #4c5e52;
+  --primary: #15803d;
   --primary-foreground: #ffffff;
+  --sidebar: #e8efe9;
+  --sidebar-foreground: #142019;
+}
+:root[data-theme-preset="phosphor"].dark {
+  --background: #0a0f0c;
+  --card: #101712;
+  --foreground: #dcebe1;
+  --muted-foreground: #90a698;
+  --primary: #4ade80;
+  --primary-foreground: #05200e;
+  --sidebar: #070b08;
+  --sidebar-foreground: #cfe0d4;
 }
 
+/* Amber: warm instrument-panel tones. */
+:root[data-theme-preset="amber"] {
+  --background: #f8f6f1;
+  --card: #ffffff;
+  --foreground: #1c1710;
+  --muted-foreground: #62584a;
+  --primary: #9a5300;
+  --primary-foreground: #ffffff;
+  --sidebar: #efebe2;
+  --sidebar-foreground: #231d14;
+}
+:root[data-theme-preset="amber"].dark {
+  --background: #100e0a;
+  --card: #17140f;
+  --foreground: #eee7da;
+  --muted-foreground: #ada28d;
+  --primary: #f5b14c;
+  --primary-foreground: #241703;
+  --sidebar: #0b0a07;
+  --sidebar-foreground: #e2d9c8;
+}
+
+/* Spectre: violet signal. */
+:root[data-theme-preset="spectre"] {
+  --background: #f6f5fa;
+  --card: #ffffff;
+  --foreground: #17142a;
+  --muted-foreground: #575170;
+  --primary: #6d28d9;
+  --primary-foreground: #ffffff;
+  --sidebar: #eceaf4;
+  --sidebar-foreground: #1d1933;
+}
+:root[data-theme-preset="spectre"].dark {
+  --background: #0e0c15;
+  --card: #15121e;
+  --foreground: #e8e5f2;
+  --muted-foreground: #a49eb9;
+  --primary: #a78bfa;
+  --primary-foreground: #1a1033;
+  --sidebar: #09080f;
+  --sidebar-foreground: #dcd8ea;
+}
+
+/* Graphite: monochrome, no hue at all. */
+:root[data-theme-preset="graphite"] {
+  --background: #f4f4f4;
+  --card: #ffffff;
+  --foreground: #141414;
+  --muted-foreground: #555555;
+  --primary: #141414;
+  --primary-foreground: #ffffff;
+  --sidebar: #eaeaea;
+  --sidebar-foreground: #1a1a1a;
+}
 :root[data-theme-preset="graphite"].dark {
-  --background: #141618;
-  --card: #202326;
-  --foreground: #f4f6f8;
-  --muted-foreground: #b7bec6;
-  --primary: #d0d8e2;
-  --primary-foreground: #20252d;
+  --background: #101010;
+  --card: #171717;
+  --foreground: #ededed;
+  --muted-foreground: #a3a3a3;
+  --primary: #ededed;
+  --primary-foreground: #111111;
+  --sidebar: #0b0b0b;
+  --sidebar-foreground: #dddddd;
+}
+
+/* Contrast: maximum legibility for bright rooms and projectors. */
+:root[data-theme-preset="contrast"] {
+  --background: #ffffff;
+  --card: #ffffff;
+  --foreground: #000000;
+  --muted-foreground: #333333;
+  --primary: #0040c1;
+  --primary-foreground: #ffffff;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #000000;
+  --border: #6b6b6b;
+  --sidebar-border: #6b6b6b;
+}
+:root[data-theme-preset="contrast"].dark {
+  --background: #000000;
+  --card: #000000;
+  --foreground: #ffffff;
+  --muted-foreground: #d0d0d0;
+  --primary: #7fb2ff;
+  --primary-foreground: #000000;
+  --sidebar: #000000;
+  --sidebar-foreground: #ffffff;
+  --border: #8a8a8a;
+  --sidebar-border: #8a8a8a;
 }

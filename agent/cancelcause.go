@@ -33,6 +33,8 @@ var (
 		"The orchestration Agent called the pause_task tool to pause this task. This Planner/Worker run was cancelled deliberately; running intents go back to the frontier (open) and are re-executed after resuming")
 	AbortTaskDeleted = cause("task_deleted", "The task was deleted",
 		"The task is being deleted (DELETE /api/tasks/{id}); the deletion barrier has cancelled the task's running Planner, Worker, and main Agent; the results of this run will not be used")
+	AbortPausedByBudget = cause("paused_by_budget", "The task reached its token budget",
+		"The task spent its configured token budget, so the budget watcher paused it. This Planner/Worker run was cancelled deliberately; running intents go back to the frontier (open). Raise or clear the budget, then resume the task to continue")
 	AbortPausedOnReload = cause("paused_on_reload", "The backend restored the task's paused state",
 		"At startup the backend restored the task's paused state from the state persisted in the database. This run was cancelled; normally no Agent is running during the restore phase")
 	AbortGoalMet = cause("goal_met", "The planner judged the task goal achieved",

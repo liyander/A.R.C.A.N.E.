@@ -398,6 +398,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	if p.wantConstraints() {
 		sysBody += constraintBlock(ts) // operational constraints (if any) injected into the system prompt to bound exploration
 	}
+	sysBody += hintBlock(ts) // operator hints (if any): advice, re-read every round
 	if p.council != nil {
 		if members := p.council.Members(); len(members) > 0 {
 			sysBody += councilPlannerBlock(members, p.council.AgreedPlan(ctx))
