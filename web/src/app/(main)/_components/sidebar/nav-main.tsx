@@ -75,7 +75,7 @@ interface NavCollapsibleItemProps {
 
 function CollapsedIconFallback({ title }: { title: string }) {
   return (
-    <span className="flex size-4 shrink-0 items-center justify-center rounded-xs font-medium text-[10px] outline">
+    <span className="flex size-4 shrink-0 items-center justify-center rounded-xs font-medium text-[11px] outline">
       {title.slice(0, 1)}
     </span>
   );
@@ -129,7 +129,7 @@ export function NavMain({ items }: NavMainProps) {
     <>
       <div
         data-navigation-filter
-        className="sticky top-0 z-10 bg-sidebar px-3 pt-3 pb-2 group-data-[collapsible=icon]:hidden"
+        className="sticky top-0 z-10 bg-sidebar px-2.5 pt-2.5 pb-1.5 group-data-[collapsible=icon]:hidden"
       >
         <div className="relative flex items-center">
           <Search
@@ -143,7 +143,7 @@ export function NavMain({ items }: NavMainProps) {
             placeholder="Filter pages"
             value={value}
             onChange={(event) => updateFilter(event.target.value)}
-            className="h-9 w-full min-w-0 appearance-none rounded-md border border-sidebar-border bg-sidebar-accent/35 pr-8 pl-8 text-base text-sidebar-foreground outline-none placeholder:text-sidebar-foreground/65 focus-visible:border-sidebar-ring md:text-sm [&::-webkit-search-cancel-button]:hidden"
+            className="h-8 w-full min-w-0 appearance-none rounded-md border border-sidebar-border bg-transparent pr-8 pl-8 text-base text-sidebar-foreground outline-none placeholder:text-sidebar-foreground/65 focus-visible:border-sidebar-ring md:text-sm [&::-webkit-search-cancel-button]:hidden"
           />
           {value && (
             <button
@@ -215,12 +215,12 @@ function NavSection({
   }
 
   return (
-    <SidebarGroup className="sidebar-navigation-group px-2.5 py-2 not-first:border-t not-first:border-sidebar-border/70">
+    <SidebarGroup className="sidebar-navigation-group px-2 py-1.5">
       {group.label &&
         (group.collapsible && !forceOpen ? (
           <SidebarGroupLabel
             asChild
-            className="mb-1 w-full justify-between px-2.5 font-semibold text-sidebar-foreground/75! hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden"
+            className="mb-0.5 h-7 w-full justify-between px-2.5 text-xs font-semibold text-sidebar-foreground/60! hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden"
           >
             <button type="button" aria-expanded={open} aria-controls={contentId} onClick={toggleGroup}>
               {group.label}
@@ -231,7 +231,7 @@ function NavSection({
             </button>
           </SidebarGroupLabel>
         ) : (
-          <SidebarGroupLabel className="mb-1 px-2.5 font-semibold text-sidebar-foreground/75! group-data-[collapsible=icon]:hidden">
+          <SidebarGroupLabel className="mb-0.5 h-7 px-2.5 text-xs font-semibold text-sidebar-foreground/60! group-data-[collapsible=icon]:hidden">
             {group.label}
           </SidebarGroupLabel>
         ))}
@@ -292,7 +292,7 @@ function InterceptPendingBadge() {
     <>
       <SidebarMenuBadge
         aria-hidden="true"
-        className="top-1/2 right-2 h-5 min-w-5 -translate-y-1/2 rounded-full bg-sidebar-primary/15 px-1.5 text-[10px] font-semibold text-sidebar-primary peer-data-[size=default]/menu-button:top-1/2"
+        className="top-1/2 right-2 h-5 min-w-5 -translate-y-1/2 rounded-full bg-sidebar-primary/15 px-1.5 text-[11px] font-semibold text-sidebar-primary peer-data-[size=default]/menu-button:top-1/2"
       >
         {count > 99 ? "99+" : count}
       </SidebarMenuBadge>
@@ -318,7 +318,7 @@ function NavLinkItem({ item, isActive, showIconFallback }: NavLinkItemProps) {
         tooltip={item.title}
         isActive={isActive}
         className={cn(
-          "sidebar-navigation-link h-9 gap-2.5 rounded-md px-2.5 text-sidebar-foreground/90 data-active:text-sidebar-primary data-active:before:bg-sidebar-primary max-md:h-11",
+          "sidebar-navigation-link h-8 gap-2.5 rounded-[5px] px-2.5 text-[14px] text-sidebar-foreground/75 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-foreground [&>svg]:size-3.5 [&>svg]:opacity-70 data-active:[&>svg]:opacity-100 data-active:[&>svg]:text-sidebar-primary data-active:before:bg-sidebar-primary max-md:h-11",
           item.id === "approvals" && "pr-11",
         )}
       >
@@ -366,7 +366,7 @@ function NavDropdownItem({ item, isActive, isSubItemActive }: NavDropdownItemPro
             aria-haspopup="menu"
             isActive={isActive}
             disabled={item.disabled}
-            className="sidebar-navigation-link h-9 gap-2.5 rounded-md px-2.5 text-sidebar-foreground/90 data-active:text-sidebar-primary"
+            className="sidebar-navigation-link h-8 gap-2.5 rounded-[5px] px-2.5 text-[14px] text-sidebar-foreground/75 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-foreground [&>svg]:size-3.5 [&>svg]:opacity-70 data-active:[&>svg]:opacity-100 data-active:[&>svg]:text-sidebar-primary"
           >
             {Icon ? <Icon /> : <CollapsedIconFallback title={item.title} />}
             <span className="group-data-[collapsible=icon]:sr-only">{item.title}</span>
@@ -412,7 +412,7 @@ function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive }: Na
             tooltip={item.title}
             isActive={isActive}
             disabled={item.disabled}
-            className="sidebar-navigation-link h-9 gap-2.5 rounded-md px-2.5 text-sidebar-foreground/90 data-active:text-sidebar-primary"
+            className="sidebar-navigation-link h-8 gap-2.5 rounded-[5px] px-2.5 text-[14px] text-sidebar-foreground/75 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-foreground [&>svg]:size-3.5 [&>svg]:opacity-70 data-active:[&>svg]:opacity-100 data-active:[&>svg]:text-sidebar-primary"
           >
             {Icon && <Icon />}
             <span>{item.title}</span>

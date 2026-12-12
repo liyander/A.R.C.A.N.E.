@@ -228,6 +228,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if err := s.seedFindingRetester(); err != nil {
 			log.Printf("[retester] seed: %v", err)
 		}
+		s.seedAgentPowerTools()      // test accounts, compare_access, playbooks
+		go s.runBudgetWatcher(s.ctx) // pauses tasks that reach their token budget
+		s.startHunt(s.ctx)          // callbacks, surface watches, approval alerts
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter()     // custom script tools: detect the python interpreter at boot and store it (only when empty)
 		go newScheduler(s).Run(s.ctx) // P3 trigger scheduler (schedule/finding/goal events), custom agents only
@@ -678,6 +681,18 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/tasks", s.listTasks)
 	mux.HandleFunc("POST /api/tasks", s.createTask)
+	mux.HandleFunc("GET /api/redteam/tests", s.redteamTests)
+	mux.HandleFunc("POST /api/redteam/tests", s.redteamTests)
+	mux.HandleFunc("PUT /api/redteam/tests/{id}", s.redteamTestItem)
+	mux.HandleFunc("DELETE /api/redteam/tests/{id}", s.redteamTestItem)
+	mux.HandleFunc("GET /api/redteam/campaigns", s.redteamCampaigns)
+	mux.HandleFunc("POST /api/redteam/campaigns", s.redteamCampaigns)
+	mux.HandleFunc("PUT /api/redteam/campaigns/{id}", s.redteamCampaignItem)
+	mux.HandleFunc("DELETE /api/redteam/campaigns/{id}", s.redteamCampaignItem)
+	mux.HandleFunc("POST /api/redteam/campaigns/{id}/launch", s.redteamLaunch)
+	mux.HandleFunc("GET /api/redteam/runs", s.redteamRuns)
+	mux.HandleFunc("GET /api/redteam/runs/{id}/results", s.redteamRunResults)
+	mux.HandleFunc("PUT /api/redteam/runs/{id}/results", s.redteamRunResults)
 	mux.HandleFunc("GET /api/task-categories", s.pgListTaskCategories)
 	mux.HandleFunc("POST /api/task-categories", s.pgCreateTaskCategory)
 	mux.HandleFunc("PATCH /api/task-categories/{id}", s.pgRenameTaskCategory)
@@ -726,12 +741,45 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/tasks/{id}/asvs", s.asvsCoverage)
 	mux.HandleFunc("PUT /api/tasks/{id}/asvs", s.asvsCoverage)
 	mux.HandleFunc("GET /api/tasks/{id}/engagement-policy", s.engagementPolicy)
+	mux.HandleFunc("GET /api/tasks/{id}/accounts", s.listAccountsAPI)
+	mux.HandleFunc("POST /api/tasks/{id}/accounts", s.saveAccountAPI)
+	mux.HandleFunc("PUT /api/tasks/{id}/accounts/{aid}", s.saveAccountAPI)
+	mux.HandleFunc("DELETE /api/tasks/{id}/accounts/{aid}", s.deleteAccountAPI)
+	mux.HandleFunc("GET /api/tasks/{id}/budget", s.budgetAPI)
+	mux.HandleFunc("PUT /api/tasks/{id}/budget", s.budgetAPI)
+	mux.HandleFunc("POST /api/tasks/stop-all", s.stopAllAPI)
+	mux.HandleFunc("GET /api/playbooks", s.listPlaybooksAPI)
+	mux.HandleFunc("POST /api/playbooks", s.savePlaybookAPI)
+	mux.HandleFunc("PUT /api/playbooks/{id}", s.savePlaybookAPI)
+	mux.HandleFunc("DELETE /api/playbooks/{id}", s.deletePlaybookAPI)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/playbook", s.playbookFromFindingAPI)
+	mux.HandleFunc("GET /api/hunt/settings", s.huntSettingsAPI)
+	mux.HandleFunc("PUT /api/hunt/settings", s.huntSettingsAPI)
+	mux.HandleFunc("GET /api/callbacks", s.listCallbacksAPI)
+	mux.HandleFunc("POST /api/callbacks", s.createCallbackAPI)
+	mux.HandleFunc("DELETE /api/callbacks/{token}", s.deleteCallbackAPI)
+	mux.HandleFunc("GET /api/watches", s.listWatchesAPI)
+	mux.HandleFunc("POST /api/watches", s.saveWatchAPI)
+	mux.HandleFunc("PUT /api/watches/{wid}", s.saveWatchAPI)
+	mux.HandleFunc("DELETE /api/watches/{wid}", s.deleteWatchAPI)
+	mux.HandleFunc("POST /api/watches/{wid}/check", s.checkWatchAPI)
+	mux.HandleFunc("POST /api/repeater/send", s.repeaterSendAPI)
+	mux.HandleFunc("GET /api/repeater/history", s.repeaterHistoryAPI)
+	mux.HandleFunc("DELETE /api/repeater/history", s.repeaterHistoryAPI)
+	mux.HandleFunc("GET /api/tasks/{id}/hints", s.listHintsAPI)
+	mux.HandleFunc("POST /api/tasks/{id}/hints", s.addHintAPI)
+	mux.HandleFunc("PATCH /api/tasks/{id}/hints/{hid}", s.updateHintAPI)
+	mux.HandleFunc("DELETE /api/tasks/{id}/hints/{hid}", s.updateHintAPI)
+	mux.HandleFunc("POST /api/tasks/{id}/scope/import", s.importScopeAPI)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/cvss", s.findingCVSSAPI)
+	mux.HandleFunc("PUT /api/exploration/findings/{id}/cvss", s.findingCVSSAPI)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/submission", s.findingSubmissionAPI)
 	mux.HandleFunc("PUT /api/tasks/{id}/engagement-policy", s.engagementPolicy)
 	mux.HandleFunc("POST /api/tasks/{id}/scope", s.taskScopeAdd)
 	mux.HandleFunc("DELETE /api/tasks/{id}/scope/{sid}", s.taskScopeDelete)
-	mux.HandleFunc("GET /api/tasks/{id}/council", s.getTaskCouncil)               // council mode: multi-model team config
+	mux.HandleFunc("GET /api/tasks/{id}/council", s.getTaskCouncil) // council mode: multi-model team config
 	mux.HandleFunc("PUT /api/tasks/{id}/council", s.putTaskCouncil)
-	mux.HandleFunc("GET /api/tasks/{id}/council/messages", s.listCouncilMessages) // council discussion record
+	mux.HandleFunc("GET /api/tasks/{id}/council/messages", s.listCouncilMessages)  // council discussion record
 	mux.HandleFunc("GET /api/tasks/{id}/goals", s.listGoals)                       // goal management: list all goals of this task
 	mux.HandleFunc("POST /api/tasks/{id}/goals", s.addGoal)                        // goal management: a human adds a goal (revives the task)
 	mux.HandleFunc("PATCH /api/tasks/{id}/goals/{gid}", s.editGoal)                // goal management: edit a goal (revives the task)

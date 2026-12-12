@@ -1544,3 +1544,47 @@ CREATE INDEX IF NOT EXISTS idx_council_messages_thread ON council_messages(task_
 
 -- Consensus outcome of a finding's cross-check (empty = not reviewed).
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS council_verdict TEXT NOT NULL DEFAULT '';
+
+-- Red-team programs: reusable procedures, staged campaigns, and comparable runs.
+CREATE TABLE IF NOT EXISTS redteam_tests (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    technique_id TEXT NOT NULL DEFAULT '',
+    objective TEXT NOT NULL DEFAULT '',
+    procedure TEXT NOT NULL,
+    expected_result TEXT NOT NULL DEFAULT '',
+    cleanup TEXT NOT NULL DEFAULT '',
+    risk TEXT NOT NULL DEFAULT 'low' CHECK (risk IN ('low','medium','high')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS redteam_campaigns (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    objective TEXT NOT NULL,
+    targets TEXT[] NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS redteam_campaign_stages (
+    campaign_id BIGINT NOT NULL REFERENCES redteam_campaigns(id) ON DELETE CASCADE,
+    position INT NOT NULL,
+    test_id BIGINT NOT NULL REFERENCES redteam_tests(id) ON DELETE RESTRICT,
+    PRIMARY KEY(campaign_id, position)
+);
+CREATE TABLE IF NOT EXISTS redteam_campaign_runs (
+    id BIGSERIAL PRIMARY KEY,
+    campaign_id BIGINT NOT NULL REFERENCES redteam_campaigns(id) ON DELETE CASCADE,
+    task_id BIGINT NOT NULL UNIQUE REFERENCES tasks(id) ON DELETE CASCADE,
+    baseline_run_id BIGINT REFERENCES redteam_campaign_runs(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS redteam_run_results (
+    run_id BIGINT NOT NULL REFERENCES redteam_campaign_runs(id) ON DELETE CASCADE,
+    test_id BIGINT NOT NULL REFERENCES redteam_tests(id) ON DELETE RESTRICT,
+    status TEXT NOT NULL DEFAULT 'unassessed' CHECK (status IN ('unassessed','passed','failed','inconclusive')),
+    evidence TEXT NOT NULL DEFAULT '',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY(run_id,test_id)
+);
+CREATE INDEX IF NOT EXISTS idx_redteam_campaign_runs_campaign ON redteam_campaign_runs(campaign_id,id DESC);

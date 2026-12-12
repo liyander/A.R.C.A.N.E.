@@ -28,6 +28,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
+
+import { ScopeImportDialog } from "./scope-import-dialog";
 import type {
   AssetInterceptKind,
   AssetInterceptRule,
@@ -859,6 +861,13 @@ export function OverviewTab({ taskId }: { taskId: string }) {
             >
               <PlusIcon className="size-3.5" /> Add
             </Button>
+            <ScopeImportDialog
+              taskId={taskId}
+              onDone={() => {
+                void loadScope();
+                void loadConstraints();
+              }}
+            />
             {scopeErr && <span className="text-xs text-red-500">{scopeErr}</span>}
           </div>
           {/* Scope list */}

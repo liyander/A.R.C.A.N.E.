@@ -1,6 +1,6 @@
 // Fonts are bundled from node_modules (no network at build time).
-// IBM Plex gives the console its technical voice: Sans for text, Condensed for
-// small labels, Mono for identifiers, numbers and code.
+// Inter Tight is the interface face; JetBrains Mono carries identifiers, numbers,
+// requests and code. IBM Plex and Geist stay available as alternatives.
 import localFont from "next/font/local";
 
 const plexSans = localFont({
@@ -52,6 +52,18 @@ const plexMono = localFont({
   preload: false,
   display: "swap",
 });
+const interTight = localFont({
+  src: "../../../node_modules/@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2",
+  variable: "--font-inter-tight",
+  weight: "100 900",
+  display: "swap",
+});
+const jetbrainsMono = localFont({
+  src: "../../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2",
+  variable: "--font-jetbrains-mono",
+  weight: "100 800",
+  display: "swap",
+});
 const geist = localFont({
   src: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2",
   variable: "--font-geist",
@@ -71,6 +83,8 @@ const geistPixelSquare = localFont({
 });
 
 export const fontRegistry = {
+  interTight: { label: "Inter Tight", font: interTight },
+  jetbrainsMono: { label: "JetBrains Mono", font: jetbrainsMono },
   plexSans: { label: "IBM Plex Sans", font: plexSans },
   geist: { label: "Geist", font: geist },
   plexMono: { label: "IBM Plex Mono", font: plexMono },

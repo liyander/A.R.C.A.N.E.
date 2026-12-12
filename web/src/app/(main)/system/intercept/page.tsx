@@ -72,7 +72,7 @@ function fmtTokens(n: number): string {
 function JudgeStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border bg-muted/20 px-3 py-2">
-      <div className="text-[10px] text-muted-foreground">{label}</div>
+      <div className="text-[11px] text-muted-foreground">{label}</div>
       <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div>
     </div>
   );
@@ -183,7 +183,7 @@ function ActionBadge({ action }: { action: InterceptAction }) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+      <Label className="text-xs font-medium text-muted-foreground">
         {label}
       </Label>
       {children}
@@ -326,7 +326,7 @@ function JudgeCard() {
             </div>
             {usage.daily.length > 0 && (
               <div className="mt-4">
-                <p className="mb-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+                <p className="mb-2 text-xs font-medium text-muted-foreground">
                   Daily usage, last 30 days (input + output)
                 </p>
                 <JudgeSparkbars daily={usage.daily} />
@@ -357,7 +357,7 @@ function JudgeCard() {
                 placeholder="Leave empty to use the built-in template"
                 spellCheck={false}
               />
-              <p className="text-right text-[11px] text-muted-foreground">{cfg.prompt.length} chars</p>
+              <p className="text-right text-[12px] text-muted-foreground">{cfg.prompt.length} chars</p>
             </CardContent>
           </Card>
 
@@ -365,7 +365,7 @@ function JudgeCard() {
           <Card className="lg:col-span-2">
             <CardContent className="space-y-5 p-4">
               <div className="space-y-4">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Judge model and policy</p>
+                <p className="text-xs font-semibold text-muted-foreground">Judge model and policy</p>
                 <Field label="Approval model">
                   <Select value={String(cfg.profile_id || 0)} onValueChange={(v) => patch({ profile_id: Number(v) })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
@@ -433,7 +433,7 @@ function JudgeCard() {
               <Separator />
 
               <div className="space-y-4">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Human approval (when the model escalates)</p>
+                <p className="text-xs font-semibold text-muted-foreground">Human approval (when the model escalates)</p>
                 <Field label="Approval wait timeout (seconds)">
                   <Input
                     type="number"
@@ -971,7 +971,7 @@ export default function InterceptPage() {
               toolGroups.map((group, gi) => (
                 <div key={group.label}>
                   {gi > 0 && <Separator className="mb-5" />}
-                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                  <p className="text-xs font-semibold text-muted-foreground mb-2">
                     {group.label}
                   </p>
                   <div className="space-y-0.5">
@@ -986,11 +986,11 @@ export default function InterceptPage() {
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono text-sm">{t.key}</span>
                             {(t.kind && t.kind !== "builtin") && (
-                              <Badge variant="outline" className="px-1 py-0 text-[10px]">{t.kind}</Badge>
+                              <Badge variant="outline" className="px-1 py-0 text-[11px]">{t.kind}</Badge>
                             )}
                           </div>
                           {t.description && (
-                            <p className="text-[11px] text-muted-foreground line-clamp-1">{t.description}</p>
+                            <p className="text-[12px] text-muted-foreground line-clamp-1">{t.description}</p>
                           )}
                         </label>
                       </div>

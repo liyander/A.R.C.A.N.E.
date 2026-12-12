@@ -47,3 +47,25 @@ func constraintBlock(ts *db.ExplorationStore) string {
 	b.WriteString("\n(Discovering new targets/ports/hosts outside the constraints does not grant authorization: unless they fall within the allowed scope above, record them as out-of-scope facts and skip them; don't derive intents or execute actions for them.)")
 	return b.String()
 }
+
+// hintBlock renders the operator's active hints for this task: free-text guidance
+// ("try the /v2 API, v1 is patched") added while the task runs. Unlike constraints
+// these are advice, not boundaries; they are re-read each planner round and for
+// each worker run, so a new hint reaches the next intent without a restart.
+func hintBlock(ts *db.ExplorationStore) string {
+	if ts == nil {
+		return ""
+	}
+	rows, err := ts.ListHints(true)
+	if err != nil || len(rows) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n\n[Operator hints (guidance from the human operator running this task; prefer these leads, they reflect what the operator already knows about the target)]:")
+	for _, h := range rows {
+		if t := strings.TrimSpace(h.Text); t != "" {
+			b.WriteString("\n- " + t)
+		}
+	}
+	return b.String()
+}

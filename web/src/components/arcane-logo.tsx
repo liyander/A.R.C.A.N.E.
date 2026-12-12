@@ -28,7 +28,7 @@ export function ArcaneWordmark({ className, showExpansion = false }: { className
     <div className={cn("flex min-w-0 flex-col leading-none", className)}>
       <span className="font-semibold text-[15px] tracking-[0.2em]">A.R.C.A.N.E.</span>
       {showExpansion && (
-        <span className="eyebrow mt-1 truncate text-[9px] tracking-[0.12em]">
+        <span className="eyebrow mt-1 truncate text-[10px] tracking-[0.12em]">
           Recon &amp; Critical Attack Network Engine
         </span>
       )}

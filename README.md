@@ -19,6 +19,7 @@ Go backend · PostgreSQL · Next.js console
 - [What's new](#whats-new)
 - [Screenshots](#screenshots)
 - [Quick start on Windows (one file)](#quick-start-on-windows-one-file)
+- [Wiki: operator guides](docs/README.md)
 - [SAST / DAST correlation](#sast--dast-correlation)
 - [Installation](#installation) · [Updating](#updating) · [Configuration](#configuration)
 - [Development](#development) · [System architecture](#system-architecture)
@@ -37,6 +38,13 @@ A.R.C.A.N.E. runs teams of LLM agents against an authorised scope and keeps ever
 - **SAST / DAST correlation**: import SARIF from any static analyser and link code flaws to the runtime findings that prove them exploitable.
 - **Human in the loop**: chat with any agent, ask side questions, approve or block risky actions with intercept rules and asset blocking.
 - **Traffic recording**: a built-in proxy (`:8788`) captures every request the agents make.
+- **Red team programs**: reusable test procedures can be arranged into scoped campaigns. Each launch creates a task, and later runs can compare recorded test outcomes against a baseline.
+- **Attack path planner**: explores candidate routes across mapped assets and shows findings linked to each step. Structural links are marked as inferred until validated.
+- **Authenticated and access-control testing**: test accounts per task, and a `compare_access` tool that replays a request as different accounts to find IDOR and broken access control.
+- **Blind-bug detection**: a built-in out-of-band callback server (`:8790`) catches blind SSRF, blind XSS, XXE and command injection.
+- **Attack-surface discovery**: JavaScript analysis for hidden endpoints, secrets and source maps, plus scheduled surface watches that alert on new endpoints.
+- **Operator control**: hints to running tasks, per-task token budgets, a stop-all switch, a repeater with response diff, and playbooks of techniques that proved real bugs.
+- **Submission-ready reports**: HackerOne / Bugcrowd layouts with a CVSS 3.1 calculator, and program scope import.
 - **Operations**: per-model token accounting, multiple LLM providers with failover, MCP servers, skills, notifications, one-click updates.
 
 > Use it only against systems you are authorised to test. See [License and disclaimer](#license-and-disclaimer).
@@ -46,7 +54,9 @@ A.R.C.A.N.E. runs teams of LLM agents against an authorised scope and keeps ever
 ## What's new
 
 - **New name and identity.** The project is now **A.R.C.A.N.E.**, with a new logo and favicon.
-- **Redesigned console.** IBM Plex type, a paper/ink light theme and a graphite dark theme (dark by default), one teal signal colour kept separate from severity colours, hairline borders instead of shadows, a flat sidebar and new sign-in and setup pages.
+- **Redesigned console.** A two-row top navigation replaces the sidebar, with multiple themes, a choice of typeface and text size, a stop-all switch and a status bar. See [Operator console](docs/operator-console.md).
+- **Stronger agents.** Test accounts, two-account access testing, token budgets and playbooks. See [Agent toolkit](docs/agent-toolkit.md).
+- **Hunting tools.** Out-of-band callbacks, JavaScript analysis, surface watch, a repeater, hints to running tasks, program scope import, submission export with CVSS, and Discord / Slack alerts. See [Hunting tools](docs/hunting-tools.md).
 - **SAST / DAST correlation engine** with a **Code Security** page, route extraction from source, one-click verification tasks and SARIF export.
 - **One-file Windows launcher**: `run-arcane-windows.bat` builds, provisions PostgreSQL and starts everything.
 - **English throughout**: the interface, prompts, docs and comments are in English.
@@ -82,6 +92,18 @@ See [CHANGELOG.md](CHANGELOG.md) for details.
 | Intercept approvals | Backend logs |
 | :---: | :---: |
 | ![Intercept](screenshots/intercept.png) | ![Logs](screenshots/logs.png) |
+
+| Callbacks (out-of-band) | Repeater |
+| :---: | :---: |
+| ![Callbacks](docs/images/callbacks.png) | ![Repeater](docs/images/repeater.png) |
+
+| Steer & budget (hints, test accounts, token budget) | Program scope import |
+| :---: | :---: |
+| ![Steer & budget](docs/images/steer-and-budget.png) | ![Scope import](docs/images/scope-import.png) |
+
+| Surface watch | Playbooks |
+| :---: | :---: |
+| ![Surface watch](docs/images/surface-watch.png) | ![Playbooks](docs/images/playbooks.png) |
 
 ---
 
@@ -293,6 +315,8 @@ Optional: `ARTEX_LLM_PROVIDER` / `ARTEX_LLM_MODEL` / `ARTEX_LLM_BASE_URL` / `ART
 **Concurrency**: the number of work agents per task is configured in "System settings" (default 3).
 
 **Common flags**: `./start.sh -addr 127.0.0.1:2705 -proxy 127.0.0.1:8788` (`-addr` frontend+API, `-proxy` traffic recording proxy). The start script passes the arguments through to `artex` as-is.
+
+**Callback server**: listens on `:8790` for out-of-band callbacks. Targets must reach it, so set its public address on **Evidence → Callbacks** and open the port (or a tunnel) to the internet. Set the listen address to `off` there to disable it. With Docker, publish it by adding `- "8790:8790"` to `ports:` in `docker-compose.yml`. See [Hunting tools](docs/hunting-tools.md#out-of-band-callbacks).
 
 ### Authentication and access control
 

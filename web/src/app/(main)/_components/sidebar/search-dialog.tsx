@@ -135,7 +135,7 @@ export function SearchDialog() {
       >
         <Search data-icon="inline-start" />
         <span className="hidden sm:inline">Search pages</span>
-        <kbd className="ml-auto hidden h-5 select-none items-center rounded-sm border bg-muted px-1 font-medium text-[10px] lg:inline-flex">
+        <kbd className="ml-auto hidden h-5 select-none items-center rounded-sm border bg-muted px-1 font-medium text-[11px] lg:inline-flex">
           Ctrl K
         </kbd>
       </Button>

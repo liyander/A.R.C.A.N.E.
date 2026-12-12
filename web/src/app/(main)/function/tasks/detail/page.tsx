@@ -39,6 +39,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { api } from "@/lib/api";
 import type { LLMProfile, Task } from "@/lib/types";
 
+import { AccessTab } from "./_tabs/access-tab";
+import { RunTab } from "./_tabs/run-tab";
 import { SessionsTab } from "./_tabs/sessions-tab";
 
 function LoadingTab() {
@@ -57,11 +59,13 @@ const ReportTab = dynamic(() => import("./_tabs/report-tab").then((module) => mo
 const RetestsTab = dynamic(() => import("./_tabs/retests-tab").then((module) => module.RetestsTab), { loading: LoadingTab });
 
 const TABS = [
-  { value: "sessions", label: "Sessions" },
+  { value: "run", label: "Run" },
+  { value: "sessions", label: "Transcripts" },
   { value: "overview", label: "Overview" },
   { value: "graph", label: "Exploration graph" },
   { value: "broadcast", label: "Broadcast" },
   { value: "findings", label: "Findings" },
+  { value: "access", label: "Steer & budget" },
   { value: "council", label: "Council" },
   { value: "retests", label: "Retests" },
   { value: "assets", label: "Test assets" },
@@ -216,7 +220,7 @@ function TaskDetailInner() {
   const [task, setTask] = React.useState<Task | null>(null);
   const [paused, setPaused] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
-  const [tab, setTab] = React.useState("sessions");
+  const [tab, setTab] = React.useState("run");
   const [interceptPendingCount, setInterceptPendingCount] = React.useState(0);
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [archiving, setArchiving] = React.useState(false);
@@ -357,19 +361,17 @@ function TaskDetailInner() {
   return (
     <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-0">
       {/* Top fixed area */}
-      <header className="workspace-header sticky top-0 z-10 flex flex-col gap-3 px-4 py-3 lg:px-6 [html[data-navbar-style=sticky]_&]:top-(--dashboard-header-height)">
+      <header className="workspace-header sticky top-0 z-10 flex flex-col gap-2 px-4 pt-3 lg:px-6 [html[data-navbar-style=sticky]_&]:top-(--dashboard-header-height)">
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="ghost" size="icon" className="size-7">
             <Link href="/function/tasks" aria-label="Back to tasks">
               <ArrowLeftIcon />
             </Link>
           </Button>
-          <h1 className="record-title min-w-32 flex-1 truncate" title={task.name || task.description}>
+          <h1 className="page-title min-w-32 flex-1 truncate" title={task.name || task.description}>
             {task.name || task.description}
+            <span className="num ml-2 text-sm font-normal text-muted-foreground">#{task.id}</span>
           </h1>
-          <code className="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground sm:inline">
-            {task.id}
-          </code>
           <Separator orientation="vertical" className="mx-1 hidden h-4 sm:block" />
           <TaskLLMControl task={task} profiles={profiles} onUpdated={load} />
           <StatusBadge domain={terminal ? "task" : "engine"} value={terminal ? task.status : engineMode} dot />
@@ -403,15 +405,15 @@ function TaskDetailInner() {
             {controlLabel}
           </Button>
         </div>
-        <p className="truncate text-xs text-muted-foreground">{task.goal}</p>
+        {task.goal && <p className="line-clamp-2 max-w-[100ch] text-xs text-muted-foreground">{task.goal}</p>}
         {/* Tabs */}
         <div className="no-scrollbar min-w-0 overflow-x-auto">
-          <TabsList variant="default" className="min-w-max">
+          <TabsList variant="line" className="-mb-px min-w-max">
             {TABS.map((t) => (
               <TabsTrigger key={t.value} value={t.value}>
                 {t.label}
                 {t.value === "intercept" && interceptPendingCount > 0 && (
-                  <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white">
+                  <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[11px] font-semibold leading-none text-white">
                     {interceptPendingCount > 99 ? "99+" : interceptPendingCount}
                   </span>
                 )}
@@ -423,6 +425,9 @@ function TaskDetailInner() {
 
       {/* Tab content */}
       <div className="flex-1 p-4 lg:p-6">
+        <TabsContent value="run" className="mt-0">
+          <RunTab taskId={id} onOpenSessions={() => setTab("sessions")} />
+        </TabsContent>
         <TabsContent value="sessions" className="mt-0">
           <SessionsTab taskId={id} />
         </TabsContent>
@@ -437,6 +442,9 @@ function TaskDetailInner() {
         </TabsContent>
         <TabsContent value="findings" className="mt-0">
           <FindingsTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="access" className="mt-0">
+          <AccessTab taskId={id} />
         </TabsContent>
         <TabsContent value="council" className="mt-0">
           <CouncilTab taskId={id} />

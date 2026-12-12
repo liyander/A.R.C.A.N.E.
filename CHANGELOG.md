@@ -7,7 +7,29 @@ Notable changes to this project are recorded in this file. The format follows [K
 ### Rebrand and interface redesign
 
 - **The product is now A.R.C.A.N.E.** (Automatic Reconnaissance & Critical Attack Network Engine), with a new logo and favicon. Environment variables, the binary name, the module path and the sign-in username are unchanged so existing deployments keep working.
-- **New web interface**: a field-operations look with IBM Plex type, a paper/ink light theme and a graphite dark theme, one teal signal colour kept apart from severity colours, hairline borders instead of shadows, near-square corners, a flat sidebar with an accent-bar active state, and redesigned sign-in and setup pages. The theme-preset picker was removed in favour of the single theme.
+- **New web interface**: a two-row top navigation (sections, then the pages of the current section) replaces the sidebar, with a status bar, a page search (`Ctrl+K`), multiple theme presets in light and dark, and redesigned sign-in and setup pages. See `docs/operator-console.md`.
+- **Typeface and text size** can be chosen under System settings → Appearance; both are stored in the browser.
+
+### Agent toolkit
+
+- **Test accounts per task** (task → Steer & budget). Agents read them with `list_test_accounts` and store sessions with `set_account_session`. Passwords are never returned to the browser.
+- **Two-account access testing**: `compare_access` replays a request as the owner, other accounts and an anonymous user, and rates each response (`SAME_AS_OWNER`, `SIMILAR`, `DIFFERENT`, `DENIED`, `ERROR_STATUS`) to surface IDOR and broken access control.
+- **Token budget per task**: a task pauses itself when it reaches its limit, logs it to the activity feed and sends an operator alert. The budget card also shows tokens per finding.
+- **Stop all**: a top-bar button pauses every running and queued task.
+- **Playbooks** (Programs → Playbooks): techniques that proved real bugs. Agents search them with `find_playbooks` and add to them with `save_playbook`; "Save as playbook" on a finding drafts one.
+- New tables `task_accounts`, `task_budgets` and `playbooks` are created automatically. See `docs/agent-toolkit.md`.
+
+### Hunting tools
+
+- **Out-of-band callback server** on `:8790` (Evidence → Callbacks), with the agent tools `oob_new_url` and `oob_check`, for blind SSRF, blind XSS, XXE and command injection. Requires a public address; HTTP only.
+- **JavaScript analysis**: `analyze_js` extracts endpoints, absolute URLs, likely secrets and downloadable source maps from a page and its same-site scripts.
+- **Surface watch** (Recon → Surface watch) and the `watch_url` tool: URLs re-fetched on a schedule, with new or removed endpoints recorded and alerted.
+- **Repeater** (Evidence → Repeater): send and edit raw requests, keep history and diff responses; Traffic gains "Send to Repeater".
+- **Hints to a running task** (task → Steer & budget): active hints are added to the planner's and new workers' instructions.
+- **Program scope import** (task → Overview → Test scope): plain text, HackerOne CSV and HackerOne / Bugcrowd JSON; out-of-scope entries become forbidden constraints.
+- **Submission export** on findings: HackerOne / Bugcrowd layouts and a CVSS 3.1 calculator whose vector is stored with the finding.
+- **Operator alerts** for callback hits, pending approvals, budgets reached and surface changes, sent to all enabled notification channels; **Discord** and **Slack** channel types were added.
+- New tables `task_hints`, `oob_tokens`, `oob_hits`, `surface_watches`, `surface_changes`, `repeater_history` and `finding_cvss` are created automatically. See `docs/hunting-tools.md`.
 
 ### SAST / DAST correlation
 

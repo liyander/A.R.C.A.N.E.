@@ -403,6 +403,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	if w.wantConstraints() {
 		sysBody += constraintBlock(ts) // operational constraints (if any) injected into the system prompt; the worker strictly follows them while executing
 	}
+	sysBody += hintBlock(ts) // operator hints (if any): advice, re-read every round
 	// intent block → intent-anchored asset block → start instruction, appended in order to the tail of system (same appending method as constraintBlock).
 	sysBody += renderIntentTask(intent)
 	if as != nil {
